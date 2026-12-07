@@ -1,8 +1,8 @@
 {
   "name": "kendo-pm",
   "displayName": "Kendo PM",
-  "version": "0.8.0",
-  "description": "Kendo project-management skills bundled into one installable plugin, for any project using Kendo (https://kendo.dev) for issue tracking. Requires the Kendo MCP server or the kendo CLI. Currently: kendo-cli, kendo-mcp, prepare-issue, triage-reports.",
+  "version": "0.9.0",
+  "description": "Kendo project-management skills bundled into one installable plugin, for any project using Kendo (https://kendo.dev) for issue tracking. Requires the Kendo MCP server or the kendo CLI. Currently: kendo-cli, prepare-issue, triage-reports. The kendo-mcp skill comes from the Kendo MCP server itself.",
   "dependencies": [
     "core-skills"
   ],
