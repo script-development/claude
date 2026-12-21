@@ -6,9 +6,9 @@ signal, the board) is in the repo notes.
 
 Everything here was read in crit's own code, with the file named so that it can be checked again
 when crit changes: `backend/src/harness/threads.ts` and `prompts/threads.md`,
-`backend/src/harness/judge.ts` and `prompts/judge.md`, `backend/src/delivery/render.ts`. When crit
-changes how it reads threads, what settles one or what it posts, update this file here and in
-every copy of this skill.
+`backend/src/harness/judge.ts` and `prompts/judge.md`, `backend/src/delivery/render.ts`, and the
+comment commands under `backend/src/commands/`. When crit changes how it reads threads, what
+settles one, what it posts or which commands it takes, update this file.
 
 ## Recognising crit on a PR
 
@@ -70,12 +70,12 @@ sentence, stamped `<!-- crit-settled -->`, and then resolves the thread itself. 
 the reply (SKILL.md § Four rules of the cycle).
 
 **A resolve by anyone else settles nothing.** `resolvedRootIdsOf` (`threads.ts`) counts a thread
-as settled only when crit resolved it. Since 2026-12-04 a thread that a developer resolved stays
-open for crit, which reads it and rules on it again. Before that date a resolve by anyone marked
-the thread settled, and crit never read it again. So a resolve by hand either changes nothing for
-crit and hides the thread from people, or buries the finding. crit's own prompt states the
-asymmetry for a settle: *"A wrong `settled` buries a live defect permanently; a wrong `open` costs
-one repeated round."*
+as settled only when crit resolved it. A thread that someone else resolved stays open for crit,
+which reads it and rules on it again in its next round. So a resolve by hand changes nothing for
+crit and only hides the thread from people. The one way a person settles a crit thread is
+`@crit-ai dismiss`, and that settles it for good (§ 6). crit's own prompt states the asymmetry
+for a settle: *"A wrong `settled` buries a live defect permanently; a wrong `open` costs one
+repeated round."*
 
 ## 2 · Two ways a defect leaves the PR, and they fire at different times
 
@@ -152,7 +152,7 @@ reply posted after the push is read in the next round. With nothing left to push
 comes, and the thread stays `open` on a decline crit never saw (the review then says "already
 filed, still open"). A FIX reply cites the local commit sha: crit reads the code at the head it
 claims, not the sha in your sentence. A reply that has to land after the push costs one more
-round, or a round asked for by hand (§ 5).
+round, or a round asked for with `@crit-ai review` (§ 6).
 
 **ACCEPTED: write it as a pass.** The test is the speech act, not a phrase. Name the behaviour,
 decline the work on this PR, and accept the leftover risk out loud:
@@ -199,9 +199,9 @@ lines in that change seat the round-1 roster again (`backend/src/setups/later-ro
 
 ## 5 · Mechanics for the rarer moves
 
-Read these when you ask for a round without a push, look for a new verdict, answer a thread that
-crit does not own, answer a finding that is "not on the diff", or meet a nitpick about a missing
-`.claude/` file.
+Read these when you look for a new verdict, answer a thread that crit does not own, answer a
+finding that is "not on the diff", wait on a head that is red, or meet a nitpick about a missing
+`.claude/` file. Asking for a round without a push is § 6.
 
 - **`ours` is narrow.** `isOurs` (`threads.ts`): the root comment is by crit's own login, and some
   message in the thread carries a finding id. A thread that you or a colleague started is never
@@ -225,22 +225,122 @@ crit does not own, answer a finding that is "not on the diff", or meet a nitpick
   also reviews once a `gh run rerun --failed` turned the head green with no push (codebook #750,
   emmie #2437 and #2438, 2026-10-08/09). After a green rerun, wait for the review, and do not push
   only to release crit. A head that stays red needs a fix and a push (scripthub #156, 2026-10-01).
-- **A round without a push: ask once.** A push starts a round by itself. After a round of replies
-  only, or where a push stranded a running round, ask for one. crit's command table lists a PR
-  comment `@crit-ai review` for this ("Review the pull request again",
-  `backend/src/commands/table.ts`, since 2026-12-18). No session of this skill has measured it
-  yet. The older way is a new review request for `crit-ai` through GitHub's requested-reviewers
-  API. That way is measured: at a head crit had already reviewed, a new request started a round
-  on kendo #2791 (approved 34 s later, 2026-10-10) and was dropped on #2368 and #2377, which sat
-  over an hour (CRIT-0244). A request that fires can still queue for 46 minutes (kendo #2254). A
-  real commit starts a round, and a no-op commit does not.
-- **Once is the limit.** When the round you asked for again brings only new edges on unchanged
-  code, answer them and hand the PR to the developer to merge on the written replies. Measured
-  2026-11-26 on one PR: four rounds asked for after replies each found one or two new edges, in
-  about 50 minutes. When no review lands within 15 minutes of the request, report "answered,
-  waiting on a merge decision": the developer can merge on a written refutation (kendo #2377).
-- **The other commands are the developer's.** `@crit-ai pause`, `resume` and `dismiss <reason>`
-  change what crit reviews or settle a thread. A session does not give them.
 - **crit no longer reports to the review bus.** Its bus submit was removed on 2026-12-17 (crit
   #607). Before that its bus row carried no findings, so `gate clear` on a crit round was never an
   approval. Go by the review crit posts on GitHub (`references/watch.md`).
+
+## 6 · The comment commands
+
+crit takes commands written as comments on the PR (`backend/src/commands/table.ts`). This section
+says which ones a session writes, and when. A repo where crit does not take them shows it on the
+first command: no `eyes` reaction comes. So no list of repos is needed: the `eyes` check decides,
+and each command has its fallback.
+
+| Command | A session writes it | Fallback when no `eyes` comes |
+|---|---|---|
+| `@crit-ai review` | to start a round without a push | a new review request for `crit-ai` |
+| `@crit-ai status` | once, when a review is late, before anyone concludes that crit is down | report the PR as waiting on a review |
+| `@crit-ai explain` | under a finding it does not understand, before a disposition | the disposition from your own reading of the code |
+| `@crit-ai dismiss <reason>` | under an ACCEPTED finding, and nowhere else | the ACCEPTED reply of § 3 |
+| `@crit-ai pause` | never | none |
+
+**How a command lands.** crit reads a command only in a new comment, on a line that starts with
+`@crit-ai`, written by an owner, member or collaborator of the repo (`backend/src/commands/parse.ts`,
+`backend/src/intake/github/webhook.ts` `applyComment`). It does not read an edited comment again.
+`review` and `status` go in a PR comment. `explain` and `dismiss` go in a reply under one of crit's
+own findings, and crit refuses them anywhere else.
+
+**The `eyes` check.** crit reacts `eyes` on the comment when it starts on the command. It adds
+`+1` when it is done, or `confused` when it refused the command or failed (`backend/src/commands/worker.ts`).
+A repo where crit's GitHub App cannot read comments sends crit nothing, so no reaction comes. Read
+the reactions about 30 seconds after the comment:
+
+```bash
+gh api repos/<owner>/<repo>/issues/comments/<id>/reactions --jq '[.[].content]'   # a PR comment
+gh api repos/<owner>/<repo>/pulls/comments/<id>/reactions --jq '[.[].content]'    # a reply in a thread
+```
+
+No reaction means crit did not take the command: use the fallback, and do not write the command
+again on that PR, because a second one meets the same gap. `confused` means crit refused it: read
+crit's reply, if one came, before you write it again.
+
+### `review`: a round without a push
+
+A push starts a round by itself. After a cycle of replies only, or when a push stranded a running
+round, write `@crit-ai review` as a PR comment. crit writes the same request stamp as a new review
+request for `crit-ai` (`backend/src/commands/handlers/review.ts`, `requestRound`). So a head that
+is red still holds the round where crit waits for green CI (§ 5). Every cycle of new replies may
+ask for its own round: the replies are new input for the threads seat. SKILL.md § How long it
+runs bounds the rounds. A no-op commit starts no round.
+
+The fallback, when no `eyes` comes, is the request through GitHub. Remove `crit-ai` from the
+requested reviewers and request it again:
+
+```bash
+gh api repos/<owner>/<repo>/pulls/<n>/requested_reviewers --method DELETE -f 'reviewers[]=crit-ai'
+gh api repos/<owner>/<repo>/pulls/<n>/requested_reviewers --method POST -f 'reviewers[]=crit-ai'
+```
+
+A request through GitHub can be dropped or can queue for a long time, so a review that is late
+after it gets the `status` step below.
+
+### `status`: before anyone calls crit down
+
+A review is late when none lands within 15 minutes of the push or the request. A late review is
+not proof that crit is down. Write `@crit-ai status` once, as a PR comment, before you conclude it.
+crit replies with the review state, the head it sees and the last head it settled
+(`backend/src/commands/handlers/status.ts`, `backend/src/intake/review-state.ts`):
+
+- **`running` or `queued`**: crit is at work. Wait for the review.
+- **`waiting on CI`**: crit waits for green CI at this head (§ 5). The red job is the work.
+- **`paused`**: someone paused the PR. Resuming it is theirs: say so in the report.
+- **`settled`**: crit has no round to run. When the last settled head is the PR's head, the review
+  is already on the PR: read it. Otherwise ask for a round with `review`.
+
+When no `eyes` comes, or crit answers and still no review lands, report the PR as "answered,
+waiting on a review", with how long it has waited. The developer can merge on written replies.
+One `status` per late review is enough: a second one says nothing new until something changes.
+
+### `explain`: a finding you do not understand
+
+A refutation of a finding you did not understand costs a round: crit checks it against the code
+and keeps the thread open. So before you choose a disposition for a finding you cannot follow,
+write `@crit-ai explain` as a reply under it. crit queues an answer and replies in the thread with
+the code path behind the finding (`backend/src/commands/handlers/explain.ts`). The answer runs in
+crit's queue, so it can take minutes. Decide after it lands. When no `eyes` comes, decide on your
+own reading of the code, at every site the finding names (SKILL.md § Ground every disposition).
+
+### `dismiss`: an accepted finding, settled at once
+
+`@crit-ai dismiss <reason>`, written as a reply under a crit finding, settles the thread for good
+(`backend/src/commands/handlers/dismiss.ts`). crit posts its settle reply with the reason, resolves
+the thread itself and never reads it again. It does not judge the reason and does not read the
+code. When no other crit thread stays open, it dismisses its own change requests. It approves by
+itself only when the person who dismissed is not the PR's author.
+
+Nothing checks a dismiss afterwards, so a session holds it to the bar of an ACCEPTED reply:
+
+- **Only for an ACCEPTED finding.** The reason is the ACCEPTED reply of § 3: the behaviour, the
+  conditions the failure needs and why they cannot hold, or why the work is declined, and the
+  leftover risk accepted out loud.
+- **Never for a finding you think is wrong.** That stays a refutation crit can check (§ 3). crit
+  reads a refutation against the code, and a dismiss reads nothing, so a wrong one buries a live
+  defect.
+- **Never for a fix.** crit reads the code in its next round and settles a fixed thread itself.
+- **Every dismiss goes into the report, with its reason.** The comment stands under the account
+  of the session's user, so it settles the thread in that person's name. They must see each one
+  (SKILL.md § The report).
+- **Before the push**, like every reply (§ 3). A round that read the threads before the dismiss
+  still counts the thread open.
+- **On a PR the session's user opened**, crit does not approve after the dismiss. Start the next
+  round with one `@crit-ai review`, unless the cycle's push starts one.
+
+When no `eyes` comes, write the ACCEPTED reply of § 3: crit reads it as a pass.
+
+### `pause`: never
+
+`@crit-ai pause` holds every round a push would start on the PR, until someone writes
+`@crit-ai resume` (`backend/src/commands/handlers/pause.ts`, `isPausedHold` in
+`backend/src/intake/github/eligible.ts`). Nothing in a session's view of the PR shows the hold.
+So a session that pauses leaves the PR waiting on a review that does not come, for everyone on it.
+A session never writes `pause`. A PR that `status` reports as `paused` goes back to the developer.
