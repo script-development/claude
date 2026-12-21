@@ -14,8 +14,9 @@ instead of this file.
 ## What the label means
 
 **An agent finishes this issue in one session, from planning to pull request, with the developer
-only ratifying.** The session may be a developer running `/plan-feature` or `/fix-bug` then
-`/next` and `/pr`, or an orchestrator briefing a worker; the label does not care which. Planning
+only ratifying.** The session may be a developer running `/core-skills:plan-feature` or
+`/core-skills:fix-bug`, then `/core-skills:build` and `/core-skills:pr`, or an orchestrator
+briefing a worker; the label does not care which. Planning
 is expected and welcome: the issue does not have to carry every decision, because the driving
 session settles the technical forks first. It has to be the *kind* of work one session finishes
 without a product ruling, a wireframe round, a staging or production check, or hands outside the
@@ -39,8 +40,8 @@ decision is not ready; a mechanical fix with a thin body can be.
    epic. Size is the triage effort band: **Trivial, Small or Medium** qualify. **Large** does not;
    Large means "split into epic children", and each child is judged on its own.
 3. **Never a full feature.** A Feature-type issue qualifies only when it extends an existing
-   surface: no new screen, no wireframe round, no `/plan-feature` pass needed before a worker can
-   start. Anything needing those is an epic or a planning issue, not a labelled issue.
+   surface: no new screen, no wireframe round, no `/core-skills:plan-feature` pass needed before a worker
+   can start. Anything needing those is an epic or a planning issue, not a labelled issue.
 4. **Verifiable in the repo.** The issue's `## What done looks like` names a runnable command and
    the test that goes red to green. A `Browser look:` in the running local app qualifies, whether
    an agent or a developer does it. No production or staging measurement.

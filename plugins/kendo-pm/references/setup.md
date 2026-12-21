@@ -24,6 +24,10 @@ Run this command in your terminal, replacing the URL with your tenant:
 claude mcp add kendo --transport http https://<your-tenant>.kendo.dev/mcp/kendo
 ```
 
+The name you give the server, `kendo` here, becomes the prefix of every tool it offers:
+`mcp__kendo__list-reports-tool`. With several tenants, add one server per tenant and give each its
+own name.
+
 ### Scope Options
 
 | Scope | Location | Use Case |
