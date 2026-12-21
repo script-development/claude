@@ -48,7 +48,7 @@ Then check whether `.claude/project-context.md` exists at the repo root
 
 Each template section and field carries a `used by:` / `Used by:` list of skill names in its
 comment. A field applies when **at least one** skill it names is available in this session — the
-session's own skill list (plugin skills appear namespaced, e.g. `core-skills:newbranch`,
+session's own skill list (plugin skills appear namespaced, e.g. `core-skills:worktree`,
 `kendo-pm:triage-reports`) is the source of truth, since a disabled plugin's skills don't run
 anyway. `~/.claude/plugins/installed_plugins.json` is a cross-check, not the primary signal.
 
@@ -56,7 +56,7 @@ A **checked-in copy** of a reader counts too: a skill at `.claude/skills/<name>/
 `~/.claude/skills/<name>/`, or an agent at `.claude/agents/<name>.md`, with the same name as a
 `used by:` entry. That's the project moving from its own copies to these plugins — `core-skills`
 is installed (this skill is running), but a sibling plugin like `kendo-pm` may not be yet, while
-the project still runs its own `prepare-issue` or `triage-reports`. The copy itself has its values
+the project still runs its own `triage-reports`. The copy itself has its values
 baked in and reads nothing, but the plugin version replacing it will. Say in the summary which
 fields were kept on a checked-in copy's account, so the user knows they take effect only once
 that plugin is installed.
@@ -88,21 +88,11 @@ can be compared line by line.
 
 | Field | Detect | Candidate when |
 |---|---|---|
-| `issue_tracker_skill` | Is `kendo-mcp` (or `kendo-pm:kendo-mcp`) available? Any other tracker skill (`*jira*`, `*linear*`, `*github-issues*`)? | `kendo-mcp` absent and another tracker skill present → that skill; no tracker skill at all → ask (`none` vs leave unset) |
+| `issue_tracker_skill` | Is `kendo-mcp` available? Kendo's MCP server serves it, so it shows as `<server name>:kendo-mcp`. Any other tracker skill (`*jira*`, `*linear*`, `*github-issues*`)? | `kendo-mcp` absent and another tracker skill present → that skill; no tracker skill at all → ask (`none` vs leave unset) |
 | `issue_tracker_project_id` | If Kendo MCP tools are reachable: list projects (`kendo://projects` resource), match on repo name / issue-key prefix from recent branch names (`git branch -a`) | Always a candidate when a match or shortlist exists — there's no default to fall back on |
 | `integration_branch` | Run the `worktree` chain: `origin/development`, `origin/develop`, then `git symbolic-ref refs/remotes/origin/HEAD` | Chain result disagrees with where recent PRs actually merge (`gh pr list --state merged -L 20 --json baseRefName`) |
-| `plan_root` | Where do existing `PLAN.md` / `TASKS.md` / `DECISIONS.md` files live (`git ls-files '*/PLAN.md' '*/DECISIONS.md'`)? | They sit one folder deep under a root other than `docs/plans/`, or `docs/plans/` already holds something that isn't per-branch plan folders |
-| `bug_root` | Same for `BUG.md` | Same, against `docs/bugs/` |
-| `bug_runtime_review` | Does a checked-in `.claude/skills/fix-bug/SKILL.md` (or its git history) spawn `runtime-integrity-reviewer` in its verification phase? Do past `BUG.md` files carry a `### Runtime integrity` block (`git grep -l '### Runtime integrity' -- '*/BUG.md'`)? | Either is true → `true`. Default (unset) is off |
-| `references.*` (`hazards`, `site_docs_sync`, `issue_examples`, `agent_ready`, `shepard_notes`, `browser`) | Files the project already keeps for these: `git ls-files '.claude/references/*'`, then the checked-in copies the plugin replaces (`plan-feature/references/hazards.md`, the Site Documentation Sync table in a checked-in `plan-template.md`, filled-in examples in a checked-in `kendo-mcp/references/issue-templates.md`, `kendo-mcp/references/agent-ready.md`, a PR driver's `references/repos/<repo-name>.md`, the URLs and seeded accounts in a checked-in browser skill such as `playwright-browser` or `visual-check`) | A file exists → its path. A checked-in copy only → offer to move it to `.claude/references/<name>.md` (the plugin never reads a skill copy's references) and record that path; the move is the user's to confirm. Nothing found → unset; each reading skill falls back to its own default |
-| `worktree_dir` | A Docker build context at the repo root (`docker build .`, compose `context: .`), test-runner or IDE globs over the whole tree | The default `.claude/worktrees/` sits inside that context and the project's `.dockerignore` doesn't exclude it. Check the ignore file, not the Dockerfile's `COPY` lines: the whole context is sent to the daemon before any `COPY` runs, and root-anchored patterns like `backend/vendor` don't match a nested worktree's `.claude/worktrees/x/backend/vendor`. A sibling folder named like the project's existing worktrees (`git worktree list`) is the usual candidate. A `.gitignore` entry already covering the default is not a reason to override — it goes under House rules |
-
-**Plan and bug folder names aren't a field.** Only the roots are configurable; the folder
-inside is the slug the plugin's own skills mint and find (branch name first, then the issue-key
-prefix — see `references/plan-directory.md`). Existing folders named `<issue-key>-<description>`
-or after the branch need nothing set — including a folder named after a branch with no issue key
-(`issue-detail-load-path/` for branch `issue-detail-load-path`), which the exact-name step finds. Folders named some other way aren't fixable here — say so in
-the summary rather than inventing a value.
+| `references.*` (`hazards`, `site_docs_sync`, `issue_examples`, `agent_ready`, `shepard_notes`, `browser`) | Files the project already keeps for these: `git ls-files '.claude/references/*'`, then the checked-in copies the plugin replaces (a `hazards.md` under an older checked-in planning skill, the Site Documentation Sync table in a checked-in plan template, filled-in examples in a checked-in `kendo-mcp/references/issue-templates.md`, `kendo-mcp/references/agent-ready.md`, a PR driver's `references/repos/<repo-name>.md`, the URLs and seeded accounts in a checked-in browser skill such as `playwright-browser` or `visual-check`) | A file exists → its path. A checked-in copy only → offer to move it to `.claude/references/<name>.md` (the plugin never reads a skill copy's references) and record that path; the move is the user's to confirm. Nothing found → unset; each reading skill falls back to its own default |
+| `worktree_dir` | A Docker build context at the repo root (`docker build .`, compose `context: .`), test-runner or IDE globs over the whole tree | The default `.claude/worktrees/` sits inside that context and the project's `.dockerignore` doesn't exclude it. Check the ignore file, not the Dockerfile's `COPY` lines: the whole context is sent to the daemon before any `COPY` runs, and root-anchored patterns like `backend/vendor` don't match a nested worktree's `.claude/worktrees/x/backend/vendor`. A sibling folder named like the project's existing worktrees (`git worktree list`) is the usual candidate. A `.gitignore` entry already covering the default is not a reason to override, and needs no note: `worktree` checks it itself |
 
 **Migrating from checked-in skills.** A project moving from its own `.claude/skills/` and
 `.claude/agents/` copies to these plugins already has the answers baked into them — the values
@@ -140,8 +130,8 @@ Put the evidence in each option's description (*"PRs #41–#60 all merged into `
 user is confirming a fact, not guessing. If AskUserQuestion is unavailable (a headless run), take
 every `(Recommended)` option and list the choices in the summary for review.
 
-**Prose sections** (`## Review` → Accepted failures; `## Worktrees` → Setup, Gates, House
-rules): these hold only knowledge verified in this project, with its *why*. Don't invent it.
+**Prose sections** (`## Review` → Accepted failures; `## Enforced rules`; `## Worktrees` → Setup,
+Gates, House rules): these hold only knowledge verified in this project, with its *why*. Don't invent it.
 Write each applicable subsection's heading only if it gets confirmed content; an empty subsection
 is left out, not stubbed. Offer — once, as a single question — to draft Gates from the project's
 own scripts (`package.json` scripts, `composer.json` scripts, `Makefile` targets). If the user
@@ -154,7 +144,8 @@ doesn't go in. A guess recorded here is followed by every skill as if it were ve
 it. Two paths, in this order:
 
 1. **Migrate a ruling the project already has.** Grep the instruction files (`CLAUDE.md`,
-   `AGENTS.md`, nested ones included) and plan `DECISIONS.md` files for a section that names
+   `AGENTS.md`, nested ones included), and any `DECISIONS.md` files the project still holds from
+   earlier planning, for a section that names
    failures the project will not guard against: *"does not defend against"*, *"assumes its own
    stack works"*, *"do not add a try/catch"*, *"accepted risk"*. Found → map each of its entries
    onto the template's catalogue classes, keeping the project's own wording and its reasons.
@@ -175,6 +166,24 @@ it. Two paths, in this order:
    ruling carries, and confirm the whole section as one `preview`. A class the user did not
    check and no guard handles is left off both lists.
 
+**Enforced rules** is a decision too: which rules may never break in this project, and what
+holds each one. No rule comes with the plugin, so ask, and do not assume an answer.
+
+1. **Read what the project already holds.** The deny rules and hooks in `.claude/settings.json`,
+   the git hooks the project installs, and the branch protection of the integration branch when
+   `gh` can read it (`gh api repos/{owner}/{repo}/branches/<branch>/protection`; a 403 or 404
+   means you cannot see it, not that there is none).
+2. **Ask one multiSelect question** over the template's four questions: *"Which of these may
+   never happen in this project?"*. Put what step 1 found in each option's description (*"branch
+   protection on `development` already requires a PR"*, *"no guard found"*), so the user sees
+   which rules are already held and which would be a sentence only. "None of these" is a valid
+   answer, and then the section is not written.
+3. **Confirm the section as one `preview`**: each chosen rule with the guard that holds it, or
+   "nothing yet". Ask for the owner and the date the decision carries.
+
+This skill records the decision. It sets no branch protection, writes no deny rule and installs
+no hook: the template's § Enforced rules says how, and the user does it.
+
 ## Step 5: Write
 
 **Create mode** — write `.claude/project-context.md` in this shape, and nothing else:
@@ -183,7 +192,7 @@ it. Two paths, in this order:
 ---
 # Written by /core-skills:install. Every field is documented in the template:
 # <repository>/references/project-context-template.md
-# Left at their defaults: plan_root, bug_root, integration_branch
+# Left at their defaults: issue_tracker_skill, integration_branch
 issue_tracker_project_id: 1
 worktree_dir: ../kendo-{slug}
 ---
@@ -224,16 +233,16 @@ worktree_dir: ../kendo-{slug}
   template order. An existing section is never rewritten.
 - A field or section in the file that the template doesn't know (renamed, removed, or
   project-invented) → keep it and mention it in the summary. Don't delete.
-- In particular `plan_dir` (an older `{issue_key}`-substitution field): no skill reads it any
-  more. Keep it, and say in the summary that `plan_root` replaced it — offer `plan_root` only if
-  the old value pointed outside `docs/plans/`.
+- In particular `plan_dir`, `plan_root`, `bug_root` and `bug_runtime_review`: no skill reads them
+  any more, because no skill reads or writes plan files in the repo. Keep them, and say in the
+  summary that the user can delete them.
 
 If the user chose to ignore Playwright output, append `.playwright-mcp/` to the root
 `.gitignore` (create it if missing). That one line is the only change this skill makes outside
 `.claude/project-context.md`.
 
 Nothing to add → change nothing and say the file is already up to date for the installed
-plugins. Don't commit — the file belongs to the project; leave it for the user or `/core-skills:commit`.
+plugins. Don't commit — the file belongs to the project; leave it for the user.
 
 ## Step 6: Summarize
 
@@ -248,13 +257,21 @@ plugins. Don't commit — the file belongs to the project; leave it for the user
 **Kept for a checked-in copy:** <field> — read once <plugin> replaces `.claude/skills/<name>/`
 **Left alone:** <existing fields/sections, including unknown ones>
 **Ignored:** `.playwright-mcp/` added to `.gitignore`
+**No longer read:** <plan_root, bug_root, bug_runtime_review, plan_dir> — can be deleted by hand
+**Plan folders:** <docs/plans/, docs/bugs/> — written by earlier versions; no skill reads or writes them now
+**Enforced rules:** <the rules the user chose, each with its guard> — <those with "nothing yet">
 **Moved:** <source file:lines> → § Accepted failures, pointer line left behind
 **Replaced by plugin:** `.claude/skills/<name>/`, `.claude/agents/<name>.md` — now also shipped as `<plugin>:<name>`
 
 Re-run /core-skills:install after installing another plugin from this marketplace.
 ```
 
-Omit the **Ignored** line when `.gitignore` wasn't changed.
+Omit the **Ignored** line when `.gitignore` wasn't changed, and the **No longer read** and
+**Plan folders** lines when the project has none of them. Whether old plan folders stay as history
+is the team's call; this skill does not touch them.
+
+Omit the **Enforced rules** line when the user chose none. Name the rules that have no guard
+yet, so the user sees what is still a sentence only.
 
 **Replaced by plugin** lists every checked-in skill or agent (the same locations Step 2 scans)
 whose name matches a skill or agent an installed plugin now ships. Both copies stay available
@@ -266,9 +283,10 @@ line when nothing matches.
 ## What this skill never does
 
 - Never overwrites or deletes a value, field, or section already in the file.
-- Never writes a prose rule (Accepted failures, Setup, Gates, House rules) the user hasn't
-  confirmed, and never moves a ruling out of an instruction file without the user's yes.
+- Never writes a prose rule (Accepted failures, Enforced rules, Setup, Gates, House rules) the
+  user hasn't confirmed, and never moves a ruling out of an instruction file without the user's yes.
 - Never pins a field to a value that equals its own default.
 - Never deletes a checked-in skill or agent, even one a plugin now replaces.
+- Never changes `.claude/settings.json`, a git hook or the git host's branch protection.
 - Never commits.
 - Never changes `.gitignore` beyond the one confirmed `.playwright-mcp/` line.

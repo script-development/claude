@@ -1,91 +1,53 @@
-# MCP Setup
+# The machine's tooling
 
-Walk through each check below **in order**, one at a time.
-After each step, confirm it passed before moving on. If a step fails, fix it before continuing.
+Goal: the command-line tools and MCP servers the project's workflow needs are installed and logged
+in. Done means `gh auth status` passes and every MCP server the project names answers a call.
 
-Use `AskUserQuestion` whenever user interaction is needed (e.g. authentication flows).
+Each login here is a browser flow that only the developer can complete. Ask them to complete it,
+then test again. A helper agent in the background cannot ask: it reports which logins are left.
 
-## Step 1: Check if `gh` (GitHub CLI) is installed and authenticated
+## Scoop, on Windows only
+
+The team installs PHP, Composer and Node with Scoop on Windows, so Scoop comes first:
+
+```bash
+scoop --version
+powershell -Command "Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser; Invoke-RestMethod -Uri https://get.scoop.sh | Invoke-Expression"
+```
+
+Run the second line only when the first one fails.
+
+## GitHub CLI
 
 ```bash
 gh --version
 gh auth status
 ```
 
-- If not installed:
-  - **Windows**: `winget install --id GitHub.cli`
-  - **macOS**: `brew install gh`
-  - **Linux**: Follow https://github.com/cli/cli/blob/trunk/docs/install_linux.md
-- If not authenticated, run `gh auth login` and ask the user to complete the browser-based auth flow.
-- Verify both pass before continuing.
+Install a missing `gh` with the machine's package manager. When it is not logged in, run
+`gh auth login` and ask the developer to complete the flow.
 
-## Step 2: Check if Scoop is installed (Windows only)
+## The project's MCP servers
 
-Skip this step on macOS/Linux.
+Skip this part when the project names no MCP server.
 
-```bash
-scoop --version
-```
+- A server in `.mcp.json` at the project root is already defined for every checkout. It needs no
+  `claude mcp add`.
+- A server that only the project's `CLAUDE.md` names is added once, for the user:
 
-- If not installed, install it:
   ```bash
-  powershell -Command "Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser; Invoke-RestMethod -Uri https://get.scoop.sh | Invoke-Expression"
+  claude mcp add --scope user --transport <transport> <name> <url>
   ```
-- Verify with `scoop --version` before continuing.
 
-## Step 3: Check if `claude` CLI is installed
+  Take `<transport>`, `<name>` and `<url>` from the project's docs. `--scope user` makes the server
+  available in every worktree. It also makes it available in every other project on this machine,
+  so tell the developer. The command needs `claude` on `PATH`.
 
-```bash
-claude --version
-```
+Then call one simple tool or resource of each server. When the call returns an authorization
+error, give the developer the URL from the error, and test again after they logged in. The login
+is stored per machine, so it then works in every checkout.
 
-- If not found, install it:
-  - **Windows**: `scoop install claude-code` (preferred) or `npm install -g @anthropic-ai/claude-code`
-  - **macOS/Linux**: `npm install -g @anthropic-ai/claude-code`
-- If not on PATH, check `npm config get prefix` and advise accordingly.
-- Verify it works before continuing.
+## Report
 
-## Step 4: Configure project-specific MCP servers (conditional)
-
-**Skip if** the project doesn't define any MCP servers.
-
-Check the project's documentation for MCP server configuration:
-
-1. **`.mcp.json`** at the project root — project-scoped MCP server definitions.
-2. **The project's `CLAUDE.md`** — usually documents which MCP servers to add and the URLs / auth flows.
-
-If the project documents one or more MCP servers, register each user-scoped (so they're available across all worktrees):
-
-```bash
-claude mcp add --scope user --transport <transport> <name> <url>
-```
-
-Replace `<transport>`, `<name>`, and `<url>` with the values from the project's docs.
-
-**Note**: `--scope user` makes the MCP server available for ALL projects on this PC.
-
-## Step 5: Verify project MCP servers are authenticated
-
-**Skip if** no project MCP servers were configured in Step 4.
-
-For each project MCP server, try calling a simple tool or resource.
-
-- If it returns data, setup is complete.
-- If it returns an auth error (typically OAuth-based):
-  1. Surface the auth URL provided in the error.
-  2. Ask the user to complete authentication in their browser.
-  3. Re-test the MCP connection after they confirm.
-
-**Note**: MCP authentication is per-PC. Once authenticated, it works for all repositories.
-
-## Completion
-
-Once all steps pass, print a summary:
-
-```
-MCP setup complete!
-  [x] gh CLI installed and authenticated
-  [x] Scoop package manager installed (Windows)
-  [x] claude CLI installed and on PATH
-  [x] Project MCP servers configured and authenticated (if any)
-```
+Name each tool and server with its state: ready, installed now, or waiting for the developer's
+login.

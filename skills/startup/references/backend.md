@@ -1,152 +1,75 @@
-# Backend Setup
+# Backend
 
-Walk through each check below **in order**, one at a time.
-After each step, confirm it passed before moving on. If a step fails, fix it before continuing.
+Goal: the backend's dependencies are installed, and the database is in the state the developer
+chose. Done means `composer install` and the migration command of that choice both ended without
+an error.
 
-All commands should be run from the `./backend` directory.
+Run every command from the root of the checkout.
 
-Use `AskUserQuestion` whenever user interaction is needed.
+## What must be true first
 
-## Step 1: Verify PHP is installed and on PATH
+- **PHP** at the version that `require.php` in `backend/composer.json` asks for. `which php` shows
+  which binary runs: an older PHP earlier on `PATH` hides a newer install.
+- **Composer 2**, callable as `composer`. A local `composer.phar` alone is not enough, because the
+  commands here call `composer`.
+- **`backend/.env` with `APP_KEY`.** `composer install` ends with a hook that boots the app, and
+  the app does not boot without the key.
 
-```bash
-php --version
-```
-
-- If not installed:
-  - **Windows**: `scoop install php` or download from https://windows.php.net/download
-  - **macOS**: `brew install php`
-  - **Linux**: `sudo apt install php` (Debian/Ubuntu) or equivalent
-- Verify the version meets the project's requirement in `backend/composer.json` (`require.php`). If outdated, advise the user to upgrade.
-- Confirm `php` resolves to the latest installed version (not an old one shadowed on PATH):
   ```bash
-  which php
+  grep '^APP_KEY=base64:' ./backend/.env
   ```
-- Verify `php.ini` has no outdated or problematic settings:
-  ```bash
-  php --ini
-  ```
-  Then read the loaded `php.ini` and check that:
-  - Common Laravel extensions are enabled: `openssl`, `pdo`, `mbstring`, `tokenizer`, `xml`, `ctype`, `json`, `bcmath`, `curl`, `fileinfo`
-  - `memory_limit` is at least `256M`
-  - There are no deprecated settings for the current PHP version
-  - If any extensions are missing, advise the user how to enable them in `php.ini`.
 
-## Step 2: Verify Composer is installed globally
+  When the file or the key is missing, [env.md](env.md) creates it. Never copy `.env.example` over
+  a `.env` that exists. A helper agent in the background cannot write the file: it reports the
+  missing file or key and stops.
 
-```bash
-composer --version
-```
+Install what is missing with the machine's package manager. On Windows the team uses Scoop;
+[mcp.md](mcp.md) installs Scoop.
 
-- If not installed:
-  - **Windows**: `scoop install composer` or download from https://getcomposer.org/download/
-  - **macOS**: `brew install composer`
-  - **Linux**: Follow https://getcomposer.org/download/ (global install)
-- Confirm `composer` is callable globally (not just a local `composer.phar`).
-- Verify Composer version is **2.x**.
-
-## Step 3: Set up .env and verify APP_KEY
-
-Check if `backend/.env` already exists:
-
-```bash
-ls ./backend/.env
-```
-
-- **If it exists**: Print "`.env` already exists — skipping creation." The orchestrator creates `.env` before launching background agents.
-- **If it does not exist**: Follow the env setup instructions (copy `.env.example` to `.env` and apply local defaults). Wait for it to complete before continuing.
-
-Then verify `APP_KEY` is set (required before `composer install` — its post-install hook bootstraps the app):
-
-```bash
-grep '^APP_KEY=base64:' ./backend/.env
-```
-
-- If the key is present, continue to Step 4.
-- If `APP_KEY` is empty or missing, follow Step 2 of the [env setup instructions](env.md) to generate it.
-
-## Step 4: Install dependencies
+## Install
 
 ```bash
 composer install --working-dir=./backend
 ```
 
-- If this fails, read the error output carefully. Common issues:
-  - Missing PHP extensions — go back to Step 1 and enable them.
-  - Platform requirements — may need `--ignore-platform-reqs` as a last resort, but prefer fixing the platform.
-- Verify it completes successfully.
+When it fails on a missing PHP extension, enable the extension in the `php.ini` that `php --ini`
+names. When it fails on a platform requirement, fix the platform. `--ignore-platform-reqs` skips
+the check and leaves the mismatch in place, so use it only as a last resort and tell the developer.
 
-## Step 5: Generate Passport keys (conditional)
-
-**Skip if** the project doesn't use Laravel Passport. Detect by checking `backend/composer.json` for `laravel/passport`:
-
-```bash
-grep -q 'laravel/passport' ./backend/composer.json && echo "passport" || echo "no passport"
-```
-
-If Passport is in use:
+**Passport, only when `laravel/passport` is in `backend/composer.json`:**
 
 ```bash
 php ./backend/artisan passport:keys
 ```
 
-- This generates the OAuth encryption keys needed by Laravel Passport.
-- Confirm the keys are created successfully.
+It generates the OAuth encryption keys that Passport needs.
 
-## Step 6: Run migrations and seed the database
+## Database
 
-If the migration strategy was **already provided** by the orchestrator (passed as context when this agent was launched), use that choice directly. Otherwise, use `AskUserQuestion` to ask:
+Use the developer's choice when the prompt gave it. Otherwise ask: full reset (drop, migrate,
+seed), migrate only (keep the data), or skip. A helper agent in the background cannot ask: without
+a choice it leaves the database alone and reports that.
 
-> **How should the database be set up?**
->
-> - **Full reset** — Drop the database, recreate, migrate, and seed. Use for a clean start.
-> - **Migrate only** — Run pending migrations without dropping data. Use when the schema needs updating but data should be preserved.
-> - **Skip** — Don't touch the database. Use when everything is already up to date.
+| Choice | Generic | Project with a dev-reset command | Multi-tenant project |
+|---|---|---|---|
+| Full reset | `php ./backend/artisan migrate:fresh --seed` | that command, as the project's `CLAUDE.md` gives it (often `dev:reset --force`) | the dev-reset command, which usually resets the central and the tenant databases together |
+| Migrate only | `php ./backend/artisan migrate` | the same | also `php ./backend/artisan tenant:migrate` |
+| Skip | nothing | nothing | nothing |
 
-Pick the right command based on project conventions:
-
-### Default (generic Laravel)
-
-- **Full reset**: `php ./backend/artisan migrate:fresh --seed`
-- **Migrate only**: `php ./backend/artisan migrate`
-- **Skip**: Do nothing, proceed to Completion.
-
-### Project override (custom dev-reset)
-
-If the project defines a custom artisan command for dev resets (commonly `dev:reset`), use it instead — it usually wraps central + tenant database setup. Detect by:
+Find a dev-reset command with:
 
 ```bash
 php ./backend/artisan list | grep -E '^\s*dev:reset'
 ```
 
-If present:
+A full reset in a worktree also wipes the primary's data, because a worktree's `.env` names the
+primary's database (in a multi-tenant project: its central database). Run a full reset in a
+worktree only when the developer chose it knowing that.
 
-- **Full reset**: `php ./backend/artisan dev:reset --force` (or whatever the project documents in its `CLAUDE.md`)
-- **Migrate only**: `php ./backend/artisan migrate` plus `php ./backend/artisan tenant:migrate` if multi-tenancy is in use
+When a migration fails on the connection, check that the database from `backend/.env` runs and
+that the login is right. Ask the developer for the login when you cannot find it.
 
-### Multi-tenancy override
+## Report
 
-If the project uses `stancl/tenancy`, "Migrate only" should also run tenant migrations:
-
-```bash
-php ./backend/artisan tenant:migrate
-```
-
-If migrations fail due to database connection issues, check that the database configured in `./backend/.env` is running and accessible.
-Ask the user to verify their database credentials if needed.
-Confirm migrations complete successfully (or were skipped).
-
-## Completion
-
-Once all steps pass, print a summary:
-
-```
-Backend setup complete!
-  [x] PHP installed and up-to-date (per composer.json)
-  [x] php.ini verified — extensions enabled, no deprecated settings
-  [x] Composer installed globally (2.x)
-  [x] .env file present with APP_KEY set
-  [x] Dependencies installed (composer install)
-  [x] Passport keys generated (if applicable)
-  [x] Database migrated and seeded (or skipped)
-```
+Say what was installed, whether the Passport keys were generated, and what the database choice
+did. Name every part that failed or was left out, with the error.

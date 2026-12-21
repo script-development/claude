@@ -1,13 +1,22 @@
-# Security & Cost Surface — canonical questions
+# Security and cost surface: the seven questions
 
-This is the **single source of truth** for the seven row questions that:
+Seven rows of questions about what a change does outside its happy path: untrusted input, external
+calls, endpoints, the audit log, state machines, conventions and client state. Architecture tests
+do not cover these. They check the shape of the code, not where untrusted bytes flow, what a
+retry costs, or what the user sees when a side effect fails.
 
-- the planner answers in PLAN.md's `## Security & Cost Surface` section during Phase 1.6 of `/core-skills:plan-feature`
-- the `surface-reviewer` agent grades the answers against at plan-time (prose-vs-Approach) and `precedent-reviewer` runs drift detection against at PR-time (prose-vs-code)
+`/core-skills:plan-feature` answers the rows that apply while planning. The answers go on the planning
+page under What can go wrong, and the risks that remain go into the PR body under Risk and revert.
+A review can hold the finished diff against the same rows.
 
-The rows are deliberately **question-shaped, not field-shaped**. Filling in a form trains for the past; answering a question generalises to the next feature. Worked examples below each row show what a strong answer reads like — they are illustrative, not templates. They name the kind of file or rule to cite; substitute the repo's own.
+The rows are questions, not fields to fill in. Filling in a form trains for the past; answering a
+question carries over to the next feature. The rows got their shape after two agentic features
+passed every reviewer of the time with high marks, then collected blockers in human review on
+exactly these surfaces. The worked example under each row shows what a strong answer reads like.
+Each names the kind of file or rule to cite; substitute the repo's own.
 
-For the rationale and sycophancy guards, see [`quality-gates.md`](quality-gates.md) § Phase 1.6.
+A row that does not apply is left out. Check its "N/A acceptable when" line first: a change that
+reaches an LLM, costs money or crosses a boundary rarely qualifies.
 
 ---
 
@@ -88,7 +97,7 @@ Questions:
 - For each, walk both the happy path and every failure mode (terminal-state-reached, retry-exhausted, partial-rollback, concurrent-race, payload-too-large, rate-limited-by-server). Where does each failure mode resolve?
 - List every side effect the feature emits outside the primary DB write — broadcasts, cache bumps / hash stamps, un-awaited promises, fire-and-forget dispatches. For each: does it fire **inside** or **after** the transaction? An inside-transaction broadcast publishes state a rollback revokes; `ShouldDispatchAfterCommit` defers and **discards on rollback** — name which behaviour you rely on. A snapshot captured before the transaction goes stale inside it (one past plan's pre-transaction status snapshot suppressed the dependent broadcast under a concurrent move).
 - What happens when the enclosing action **retries**? A retried transaction must not turn a delete into a silent no-op or double-fire a side effect (one past plan added a retry budget and made `$model->delete()` a silent no-op on attempt 2+).
-- When the side effect itself fails, who observes that — the user, an operator log, or nobody? "Nobody" is acceptable only as a written best-effort decision in DECISIONS.md (a documented best-effort visit-write decision once deflected a blocking review finding); an un-awaited promise whose rejection vanishes is not a decision.
+- When the side effect itself fails, who observes that — the user, an operator log, or nobody? "Nobody" is acceptable only as a written best-effort decision, on the planning page and then under Decisions in the PR body (a documented best-effort visit-write decision once deflected a blocking review finding); an un-awaited promise whose rejection vanishes is not a decision.
 - Does any failure mode produce **silent UX degradation** — a user seeing stale / dropped / capped state with no signal? An operator-only log breadcrumb does not count. If yes, what client-facing surface communicates degradation?
 
 *Strong answer:* "Sessions: `unique(['record_id', 'in_flight'])` where `in_flight` is nullable, set to `true` on insert and `NULL` on completion — a second run after completion succeeds because the completed row's `in_flight` is NULL. Webhook retries: max 3 with 30s/60s/120s backoff, dead-letter logged to `webhook_failures` + an operator-log warning. Broadcast drops: the payload-size guard over 10KB → drops + emits a `refresh-required` sentinel on a small fallback channel; the page's subscription composable listens and re-fetches. No silent staleness path."
@@ -135,27 +144,39 @@ Questions:
 
 ---
 
-## Proof — every row ends with the test that would catch it
+## Proof: every answer ends with the test that would catch it
 
-Each row's prose ends with a **Proof** line: the spec file and case name that fails if the
-row's answer is wrong, or `Proof: N/A — <reason>` when the row itself is N/A. "Covered by the
-existing suite" is THIN; name the case. A mock that replays the answer cannot fail: a unit test
-whose transaction mock invokes the closure once cannot prove retry safety, and a cache-prefix
-test on an in-memory driver cannot prove isolation. A test that exists but cannot fail is the
-largest single theme in review findings, ahead of every defect it was written to catch. The
-Proof line is written at plan time and checked by `surface-reviewer` at PR time against the
-diff, the same way the row prose is.
+Each answer ends with a **Proof** line: the spec file and case name that fails if the answer is
+wrong. "Covered by the existing suite" is not a proof; name the case. A mock that replays the
+answer cannot fail: a unit test whose transaction mock invokes the closure once cannot prove retry
+safety, and a cache-prefix test on an in-memory driver cannot prove isolation. A test that exists
+but cannot fail is the largest single theme in review findings, ahead of every defect it was
+written to catch. The Proof lines become checks under Done when, and the build writes those tests.
 
----
+## Answers that only look like answers
 
-## How the planner uses this file (Phase 1.6)
+Each of these reads like an answer and does not answer the row's questions:
 
-Read each row, write a prose paragraph in PLAN.md's `## Security & Cost Surface` section answering the row's questions for *your* feature, and end it with the Proof line. Mark `N/A — <one-line reason>` if no question on the row applies — but check the N/A clause first; agentic / paid / cross-boundary features rarely qualify.
-
-Paraphrasing the questions back instead of answering them is THIN, not OK (Phase 4d rule). The `surface-reviewer` agent flags THIN prose at Phase 5.
-
-## How `surface-reviewer` uses this file
-
-Loads this file once at Step 1. For each row, compares the planner's prose against what the Approach section says the implementation will do.
-
-At PR-time, `precedent-reviewer` holds the shipped code against the Surface prose itself. A row that passed at plan-time and fails against the diff is a contradicted claim in that prose; the reviewer weighs it by what the divergence costs, with a contradicted safety or cost claim as the blocker case. No plan-time verdict is persisted for it to read — the prose is the record.
+- **"Defense in depth handles this"** without the specific defense for this surface. Name the file,
+  the function, the constant.
+- **"The sanitizer will catch it"**, unless the answer shows that the sanitizer's tag list holds
+  every tag that wraps the field at every call site. One constant of framework tags, escaped on
+  every call, is the shape to look for. A tag argument per call is the failure.
+- **"The config has a timeout value."** Only "construction passes the timeout into the SDK, and a
+  test pins it" answers the row. A timeout that is declared and not passed to the client is a gap.
+- **"The audit log already records everything"**, unless the answer says when it is written, what
+  it snapshots and which outcomes it records. A logger that hard-codes `status: 'success'` fails
+  the third question however many callers it has.
+- **Only the happy path of a partial failure.** Row 2 asks for all three shapes. The failures are
+  the point of the row.
+- **"We always do that"** or **"it is a convention"** under Row 6. The question is which level of
+  enforcement holds it. A convention that only people remember is the weakest level: say so with
+  its tradeoff, or move it to a gate.
+- **A signal only an operator sees.** Under Row 5, "the log will record it" is not a signal to the
+  user, who cannot read the log. Name the surface the user sees: a toast, a marker, a flag that
+  asks for a refresh.
+- **Row 7 left out for a change that touches the client.** A change that lists a component, a store
+  or a composable has client state.
+- **Row 1 left out for a change that reaches an LLM.** Search the change for prompt-building calls,
+  LLM SDK namespaces, agent clients, vision endpoints and MCP tool arguments first.
+- **Paraphrasing the questions back.**

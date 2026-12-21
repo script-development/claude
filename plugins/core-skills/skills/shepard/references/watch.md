@@ -1,8 +1,9 @@
-# The live watch — every line `pr-watch.sh` prints, and what to do with it
+# The live watch: every line `pr-watch.sh` prints, and what to do with it
 
 `pr-watch.sh` reads two surfaces: GitHub (checks, reviews, comments, head) and the town-crier
-review bus. After one `[watch] now:` line at arming it prints only changes, so a quiet PR produces nothing more. Read this file when the first
-line lands after arming, or when a line is not in the short list in SKILL.md.
+review bus, where a repo uses it. After two `[watch]` header lines and one `[watch] now:` line at
+arming, it prints only changes, so a quiet PR produces nothing more. Read this file when the first
+line lands after arming, or when a line's meaning is not plain.
 
 ## The lines
 
@@ -10,6 +11,9 @@ line lands after arming, or when a line is not in the short list in SKILL.md.
 |---|---|---|
 | `[bus] review N by <who>` | a reviewer submitted on the town-crier bus | full cycle |
 | `[bus] gate X -> Y` | the derived merge gate moved | cycle if it went blocked |
+| `[bus] findings X -> Y` | the open finding counts on the bus row moved, with no new review | cycle if a count went up |
+| `[bus] request status X -> Y` | the bus row changed state (`open`, `in_review`, `done`) | nothing on its own |
+| `[bus] merge conflict: <state>` | the bus sees the PR as not cleanly mergeable | merge the integration branch in (SKILL.md § When to hand off) |
 | `[bus] trial …` | the bus's view of the `ci-passed` check moved | cycle if red |
 | `[ci]  FAILING: <jobs>` | GitHub checks went red | full cycle |
 | `[ci]  red checks re-running, not green yet` | a red job went back to the queue | nothing yet; wait for the next `[ci]` line |
@@ -19,12 +23,15 @@ line lands after arming, or when a line is not in the short list in SKILL.md.
 | `[ci]  no checks reported yet` | the rollup is empty | nothing yet |
 | `[watch] now: ci <STATE> …` | printed once, on the first tick: where the PR stands at arming, since every later line is a change against it | act on the state as if its own line had landed: RED or MISSING mean work |
 | `[bus] attached #N` | the review request landed; the bus surface is live from here | nothing on its own |
-| `[pr]  +N review(s)` / `+N comment(s)` | reviewer activity GitHub can see; fires whether or not a bus row is attached, so a round shows as one `[bus]` and one `[pr]` line | read it, then cycle if it raises work |
+| `[pr]  +N GitHub review(s)` / `+N comment(s)` | reviewer activity GitHub can see; fires whether or not a bus row is attached, so a round shows as one `[bus]` and one `[pr]` line | read it, then cycle if it raises work |
+| `[pr]  review decision X -> Y` | GitHub's own review decision moved (`APPROVED`, `CHANGES_REQUESTED`, `REVIEW_REQUIRED`, `NONE`) | read the review that moved it, then cycle if it raises work |
 | `[pr]  head moved` | someone else pushed | re-snapshot before doing anything |
 | `(STALE — bus read X, PR head Y)` | the verdict is about replaced code | **not** a result about the diff now |
-| `[warn] …` | a surface went unreadable | the watch is blind on that side — say so |
+| `[warn] …` | a surface went unreadable: GitHub for 3 ticks, the bus row for 3 ticks, or no bus row after 20 ticks | the watch is blind on that side — say so |
 | `[hb]  alive` | nothing has happened for 30 min | nothing |
-| `[end] …` | terminal, the script exited | report and stop |
+| `[end] PR #N MERGED` / `CLOSED` | the PR reached its end and the script exited | report and stop |
+| `[end] … stopped (signal or timeout) — not a PR outcome` | the watch was killed, or the tool that ran it let it expire | arm the watch again; it says nothing about the PR |
+| `[end] setup failed: …` | the watch never started: no PR, gh failed, a missing dependency or a bad flag | fix the cause and arm it again |
 
 ## What the watch cannot see
 
@@ -55,15 +62,19 @@ the row has not appeared yet, `github only (…)` names the reason there will ne
 way GitHub's review lines fire, so a review is never missed for want of a row; what a missing row
 costs is the gate and trial state the bus alone reports.
 
-**A crit row never carries findings.** crit's bus submit sends stance, verdict URL and note, no
-`findings[]`, so a crit round reads `gate clear` with empty finding counts whatever crit posted.
-`gate clear` on a crit round is not an approval; the script prints `findings not submitted` for
-it. Go by the posted GitHub review.
+**A row without finding counts is not an approval.** For a row whose finding counts are empty the
+script prints `findings not submitted`, and such a row reads `gate clear` whatever the reviewer
+posted. crit's rows were like that: its bus submit sent stance, verdict URL and note, and no
+findings. crit's source dropped the bus submit altogether on 2026-12-17 (crit #607). Go by the
+review posted on GitHub.
 
 ## Why not a cron
 
-`CronCreate` on this host is session-only — its own docs say the job is gone when Claude exits,
-and its `durable` parameter has no effect. It also fires only while the REPL is idle, adds up to
-10% jitter, and auto-expires after 7 days. It buys nothing Monitor does not do sooner. Earlier
-versions of this skill claimed the cron was "durable across sessions" and passed
-`foreground: true`; neither was true of the scheduler actually present.
+`CronCreate` is session-only. Its own description says the job is gone when Claude exits, and that
+its `durable` parameter has no effect. It also fires only while the session is idle, and it runs a
+prompt on the clock instead of reporting a change. So it buys nothing that Monitor does not do
+sooner. Earlier versions of this skill claimed that the cron was "durable across sessions" and
+passed `foreground: true`. Neither was true of the scheduler. Do not put the cron back.
+
+Monitor is not permanent either. Its own description gives the longest lifetime it allows, and
+it reports when a monitor expired. Arm the watch again then.

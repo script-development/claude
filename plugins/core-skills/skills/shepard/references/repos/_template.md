@@ -37,10 +37,10 @@ which branch it is **not** when the wrong one is plausible.
 
 > *Example:* `development`. Never `main`.
 
-## Gates — step 7's narrow checks
+## Gates: the narrow checks before a push
 
-The exact commands, per side touched. Step 7 runs the narrowest set that covers the change, not
-the full suite — CI owns the full suite.
+The exact commands, per side touched. Before a push `/core-skills:shepard` runs the narrowest set
+that covers the change, not the full suite: CI owns the full suite (SKILL.md § The push).
 
 | Touched | Narrow checks |
 |---|---|
@@ -57,10 +57,11 @@ stops a session burning a cycle on `--fix`.
 
 ## Board
 
-What a finding outside the diff becomes — an issue or a report — and who decided that. A repo
-admin may say "always reports"; with no line here, `/core-skills:shepard` asks the developer once per PR.
+What a finding outside the diff becomes, an issue or a report, and who decided that. A repo admin
+may say "always reports". With no line here, `/core-skills:shepard` asks the developer once per PR.
 Then the tracker, the tool or CLI that reaches it, the issue key format, and the template. If the
-branch name must carry the key for the tracker to auto-link it, say that here.
+branch name must carry the key for the tracker to link it, say that here. The issue is also where
+a ruling goes that has to hold after the PR merges, so say how a session adds one to it.
 
 Name the instance explicitly when more than one exists, and the tenant when one MCP server name
 can reach several. A ticket filed on a staging tracker is invisible to whoever would fix it.

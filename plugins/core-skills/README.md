@@ -59,11 +59,36 @@ screenshots dropped in by hand, and `off` takes none. `.claude/settings.local.js
 `~/.claude/settings.json`.
 
 **Accepted failures.** A project's ruling on which failures it will not guard against lives in
-the file itself, under `## Review › ### Accepted failures`, not in a reference file: shepard,
-plan-feature, surface-reviewer, the review-branch finders, and kendo-pm's triage-reports and
-prepare-issue all read it, and a ruling kept in
-`CLAUDE.md` instead is invisible to the fixing agent's disposition step. `install` moves an
-existing ruling there, or walks the template's catalogue of failure classes to write one.
+the file itself, under `## Review › ### Accepted failures`, not in a reference file: plan-feature, build,
+fix-bug, shepard and kendo-pm's triage-reports all read it, and a ruling kept in `CLAUDE.md`
+instead is invisible to the session that answers a review finding. `install` moves an existing
+ruling there, or walks the template's catalogue of failure classes to write one.
+
+## Where a plan and its decisions live
+
+No skill in this plugin writes a plan, a decisions file, a task list, an implementation log or a
+bug file into the repo. A plan file is a copy that drifts from the code, and its readers were
+other skills, not people. Each part goes where its reader already looks:
+
+| Part | Home |
+|---|---|
+| Goal, scope, checks for done | the issue |
+| How the solution works, the screens, the open decisions | the planning page `plan-feature` makes for the developer |
+| Each decision made, with the option that lost | `## Decisions` in the PR body |
+| How the change was proven | `## How it was tested` in the PR body |
+| What could break, and how to take it back | `## Risk and revert` in the PR body |
+| A ruling that must hold after the merge | the issue or the epic |
+| A bug's root cause | a comment on the issue |
+
+A project that still holds `docs/plans/` or `docs/bugs/` folders from earlier versions keeps or
+deletes them as it likes: nothing reads them.
+
+## Enforced rules
+
+A sentence in a skill is a preference the model weighs. A rule that may never break is held by the
+git host, CI, a deny rule or a hook. Which rules those are is each project's decision: the plugin
+brings none. `/core-skills:install` asks, and the answer goes into the project's
+`.claude/project-context.md` § Enforced rules.
 
 ## MCP servers
 
@@ -72,8 +97,8 @@ and work without them:
 
 | Server | Used by | Without it |
 |--------|---------|------------|
-| Playwright (`playwright@claude-plugins-official`) | `pr` and `shepard` (screenshots of changed screens), `fix-bug` and `implement-plan` (looking at a UI change before calling it done) | `pr` and `shepard` say why the PR has no screenshots; `fix-bug` and `implement-plan` fall back to another browser-driving skill or your own look |
-| The issue tracker's MCP, reached through the skill `issue_tracker_skill` names in `.claude/project-context.md` (default `kendo-mcp`, from `kendo-pm`) | `catchup`, `fix-bug`, `install`, `newbranch`, `plan-feature`, `pr`, `task-writer` | Set the field to `none` to skip tracker steps; see the [template](references/project-context-template.md) |
+| Playwright (`playwright@claude-plugins-official`) | `pr` and `shepard` (screenshots of changed screens), `fix-bug` and `build` (looking at a UI change before calling it done) | `pr` and `shepard` say why the PR has no screenshots; `fix-bug` and `build` fall back to another browser-driving skill or your own look |
+| The issue tracker's MCP, reached through the skill `issue_tracker_skill` names in `.claude/project-context.md` (default `kendo-mcp`, served by Kendo's MCP server) | `plan-feature`, `build`, `pr`, `fix-bug`, `worktree`, `install` | Set the field to `none` to skip tracker steps; see the [template](references/project-context-template.md) |
 
 Playwright is deliberately not a `dependencies` entry in `plugin.json`. A plugin dependency
 can't be marked optional, so declaring it would install a browser MCP in every project,
@@ -86,37 +111,29 @@ helps: `claude plugin install playwright@claude-plugins-official`.
 | Skill | Description |
 |-------|-------------|
 | [install](skills/install/) | Create or top up `.claude/project-context.md` for the plugins installed here: detect values, confirm via AskUserQuestion, never overwrite; re-run after adding a plugin |
-| [catchup](skills/catchup/) | Load branch context, show progress, sync with base branch |
-| [worktree](skills/worktree/) | Cut a fresh git worktree: branch, deps, env files, project house rules, then hand back the path |
-| [commit](skills/commit/) | Small, focused commits matching this project's own message convention, plan kept in step, + push and PR Summary refresh |
-| [fix-bug](skills/fix-bug/) | End-to-end bug-fix workflow: reproduce, diagnose, propose, implement, gate on the bundled bug-fix-verifier agent (plus runtime-integrity-reviewer when `bug_runtime_review` is on), and hand off to `/core-skills:pr` |
-| [implement-plan](skills/implement-plan/) | Execute a feature plan end-to-end without TASKS.md; runs `/core-skills:review-branch` and acts on its findings before capturing learnings |
-| [newbranch](skills/newbranch/) | Create a new branch from this project's integration branch; if an issue tracker is configured, resolve/create the issue and start work on it |
-| [next](skills/next/) | Continue through TASKS.md — find next task, execute with TDD flow, mark done |
-| [plan-feature](skills/plan-feature/) | Interrogate the developer with codebase-informed questions, then produce PLAN.md and DECISIONS.md; self-gated by the bundled plan-reviewer and surface-reviewer agents |
-| [pr](skills/pr/) | Create a pull request with automatic issue feedback; offers `/core-skills:review-branch` when this session has none for HEAD, gates bug branches on `bug-fix-verifier`'s BUG.md verdict, and attaches a before/after screenshot of each changed screen via `references.browser` when the branch changes frontend files |
-| [review-branch](skills/review-branch/) | Full-branch review vs the integration branch: three finders (runtime-integrity, correctness, precedent) in parallel against a shared hunting corpus; reports tagged findings in chat |
-| [review-mcp-descriptions](skills/review-mcp-descriptions/) | Improve MCP tool/resource descriptions for Tool Search discoverability |
-| [shepard](skills/shepard/) | Drive one PR to green and answered: fix red CI, dispose every review finding, push once per cycle, arm a live watch; reads the repo's own notes via `references.shepard_notes` |
+| [plan-feature](skills/plan-feature/) | Plan a change with the developer before any code: read the code, ask only what changes the build, make one planning page, end with build or stop. Writes nothing into the repo |
+| [build](skills/build/) | Build an agreed change: a branch of its own, the failing test first, a real run, the narrow checks, then the PR through `pr` |
+| [pr](skills/pr/) | Open or refresh the pull request: Summary, Decisions, How it was tested, Risk and revert, before/after screenshots of changed screens, and feedback on the linked issue |
+| [shepard](skills/shepard/) | Drive one PR to green and answered: fix red CI, give every review finding a disposition, reply before each push, keep a live watch; reads the repo's own notes via `references.shepard_notes` |
+| [fix-bug](skills/fix-bug/) | Fix a bug: reproduce it first, propose the fix, write the failing test, fix, and put the proof in the PR |
+| [worktree](skills/worktree/) | Start work on a branch: a fresh git worktree or a plain branch off the integration branch, env files, project house rules |
 | [sync-worktrees](skills/sync-worktrees/) | Sync every secondary git worktree with the primary: env files, dependencies, optional fast-forward |
-| [task-writer](skills/task-writer/) | Break down an approved PLAN.md into phased TASKS.md with a self-administered coverage checklist |
 
-## Agents
+The plugin ships no agents. A skill says when a fresh agent is worth its cost; none is required.
 
-Plugins bundle agent definitions the same way they bundle skills — `agents/` at the plugin
-root, auto-discovered, no `plugin.json` entry needed.
+## References
 
-| Agent | Description |
-|-------|-------------|
-| [bug-fix-verifier](agents/bug-fix-verifier.md) | Verify a bug fix actually resolves BUG.md's defect and glance at touched files for regressions; spawned by `/core-skills:fix-bug` before PR |
-| [correctness-reviewer](agents/correctness-reviewer.md) | Find code that computes the wrong thing on paths the tests never take, and obligations the change created but did not meet — including user-facing text that promises what the code does not do; spawned always by `/core-skills:review-branch` |
-| [plan-reviewer](agents/plan-reviewer.md) | Re-apply the module-shape lens independently and check a plan against codebase conventions (enums, auth, arch tests); spawned by `/core-skills:plan-feature` Phase 5 in parallel with surface-reviewer |
-| [precedent-reviewer](agents/precedent-reviewer.md) | Check a branch against the repo's standing rules, sibling implementations, its own plan prose, and the CI config that decides what green means; spawned always by `/core-skills:review-branch` |
-| [runtime-integrity-reviewer](agents/runtime-integrity-reviewer.md) | Find failures that vanish and guards that got weaker — swallowed errors, partial completion, unchecked boundaries, entry points missing a guard; spawned always by `/core-skills:review-branch`, and by `/core-skills:fix-bug` on bug branches that opt in |
-| [surface-reviewer](agents/surface-reviewer.md) | Audit a plan's Security & Cost Surface prose against the seven canonical row questions and the repo's standing rules; spawned by `/core-skills:plan-feature` Phase 5 in parallel with plan-reviewer |
+Read on demand, never loaded with every session:
+
+| Reference | What it holds |
+|---|---|
+| [review/](references/review/) | The defect shapes this team met in real reviews. Any review can hold a diff against it |
+| [pr-screenshots.md](references/pr-screenshots.md) | Looking at changed screens and keeping a PR's Screenshots current |
+| [browser-reference-template.md](references/browser-reference-template.md) | Template for a project's own browser reference |
+| [project-context-template.md](references/project-context-template.md) | Every field of `.claude/project-context.md` |
 
 ## Design record
 
-`docs/plans/plugin-skills-rework/` in the [claude-2 catalog](https://github.com/script-development/claude)
-tracks the decisions behind this plugin — why `.claude/project-context.md` exists, why skills
-are bundled into one plugin, and the workflow for converting the next catalog skill.
+`docs/plans/plugin-skills-rework/` in the [catalog repo](https://github.com/script-development/claude)
+holds the older decisions behind this plugin: why `.claude/project-context.md` exists and why the
+skills are bundled into one plugin. Later decisions are in the pull requests that made them.

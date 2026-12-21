@@ -4,7 +4,7 @@ Browser reference template. Copy to `.claude/references/browser.md` in the consu
 `.claude/project-context.md` under `references.browser`. A project that holds checked-in
 catalog skills names the same file wherever its copy of `/pr` reads `{{BROWSER_REFERENCE}}`.
 
-Read by: pr (step 5, Screenshots). A skill that finds no browser reference takes no screenshot
+Read by: pr (Screenshots). A skill that finds no browser reference takes no screenshot
 and says so in the PR body; it never guesses a URL or an account.
 
 Canonical source: templates/browser-reference-template.md in the claude-2 catalog. core-skills

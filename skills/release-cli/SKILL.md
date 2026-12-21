@@ -82,9 +82,18 @@ If tests fail, stop and help fix them.
 
 ## Step 4 — Create and push the tag
 
+Create the tag locally first:
+
 ```bash
 git checkout <release-branch> && git pull origin <release-branch>
 git tag <tag>
+```
+
+Ask the developer before the push, and name the tag and the commit it sits on. A pushed tag
+starts the release: the workflow builds the binaries and publishes a GitHub Release. When the
+developer says no, delete the local tag (`git tag -d <tag>`) and stop.
+
+```bash
 git push origin <tag>
 ```
 

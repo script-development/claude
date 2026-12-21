@@ -1,18 +1,13 @@
 ---
 name: triage-reports
 description: |
-  Triage incoming reports (bug reports, feedback, feature requests) from the Kendo report queue.
-  Decides the *right response* to each piece of user signal — most of which is not a new issue.
-  Fetches pending reports via MCP, loads the project's product context (personas, positioning,
-  decision principles) as a product-fit oracle and its Accepted failures ruling (failures the
-  project will not guard against), cross-references existing issues, then walks the
-  user through each report one-by-one with AskUserQuestion for a verdict: Promote, Combine/Epic,
-  Park, or Dismiss (always with a recorded reason). Promoted reports become correctly-typed issues
-  (Feature / Bug / Task) written against the canonical issue templates. Use whenever the user
-  mentions "triage", "triage reports", "check reports", "process feedback", "review reports",
-  "incoming reports", "report queue", "what reports do we have", or any variant of wanting to
-  process the Kendo report queue. Also trigger when the user asks about unprocessed feedback or
-  pending bug reports.
+  Triage the pending reports (bug reports, feedback, feature requests) in a project's Kendo
+  report queue, one by one, with the user. For each report it gathers the evidence, recommends a
+  verdict (Promote, Combine or Epic, Park, or Dismiss with a recorded reason), and the user
+  decides. It holds each report against the project's product context, its Accepted failures
+  ruling and the existing issues, and writes a promoted report as a typed issue on the canonical
+  templates. Use it when the user wants to triage, check or process the report queue, or asks
+  about pending reports or unprocessed feedback.
 ---
 
 # Report Triage
@@ -21,13 +16,23 @@ Walk through pending Kendo reports one-by-one and decide the right response to e
 **one** of four outcomes — not the default gravity. The user makes every call; the model gathers
 the evidence and recommends.
 
+Done means: every pending report has a verdict the user gave, every verdict is executed, every
+Dismiss has its reason on record, and the user has the summary of Step 6.
+
+A session with no person present executes no verdict, because every verdict is the user's. It
+reports the decision cards with its recommendations and stops there.
+
 ## Prerequisites
 
+- **The Kendo tools.** This skill names each tool of the Kendo MCP server by its own name, such as
+  `list-reports-tool`. The full name starts with a prefix that holds the name the user gave the
+  server when they connected it: `mcp__<server name>__list-reports-tool`. A user with several
+  tenants has several servers, so pick the one whose tenant holds the project.
 - Reads `issue_tracker_project_id` from `.claude/project-context.md` (see this plugin's own
   [README](../../README.md)) for the project to triage. If unset, discover it via `kendo-mcp`'s
   own `kendo://projects` resource and ask the user which project to triage.
 - Load the `kendo-mcp` skill, which the Kendo MCP server serves (not this plugin), for MCP resource
-  URIs, tool references, and — critically — the **canonical issue templates** in its
+  URIs, tool references, and the **canonical issue templates** in its
   `references/issue-templates.md` (the server's `skill://kendo-mcp/references/issue-templates.md`
   resource). That file is the single source of truth for Feature (user story), Bug (cause-known / repro-first), and
   **Task** formats. This skill does **not** carry its own copies — always write promoted issues
@@ -55,7 +60,7 @@ the evidence and recommends.
   ones it still guards (**Still guarded**). Step 4.2 matches every report against it, beside the
   Declined patterns. Most guards a project later removes entered through this queue: a reviewer
   files a failure case, triage promotes it, and an agent builds the guard.
-- Check `mcp__kendo__dismiss-report-tool`'s parameters once. When it takes `category` (+ `note`),
+- Check `dismiss-report-tool`'s parameters once. When it takes `category` (+ `note`),
   every Dismiss records its reason **on the report itself** and `docs/triage/decisions.md` holds
   only the Declined patterns. A Kendo release without those parameters takes only `report_id`:
   then the reason goes in a `## Dismissal log` table in that file instead (see Step 5, Dismiss).
@@ -77,10 +82,10 @@ report into an issue. This flow is a judgment process.
 
 | Verdict | Meaning | Backend action |
 |---------|---------|----------------|
-| **Promote** | Real signal, we want it, now | `promote-reports` (correctly typed, canonical template) |
-| **Combine / Epic** | Duplicate → one issue; thematic cluster (≥3) → epic | `promote-reports` batch, or `create-epic` + promote into it (`epic_id`) |
+| **Promote** | Real signal, we want it, now | `promote-reports-tool` (correctly typed, canonical template) |
+| **Combine / Epic** | Duplicate → one issue; thematic cluster (≥3) → epic | `promote-reports-tool` batch, or `create-epic-tool` + promote into it (`epic_id`) |
 | **Park** | Not deciding now — leave it alone | **No backend call, no record.** Report stays Pending and resurfaces next run. The deliberate "decide later" bucket (a better mechanism is a future call). |
-| **Dismiss (+ reason)** | Not becoming work: not-planned / invalid / duplicate / already-shipped | `dismiss-report` with `category` (+ optional `note`) — **always pass a reason**, recorded on the report |
+| **Dismiss (+ reason)** | Not becoming work: not-planned / invalid / duplicate / already-shipped | `dismiss-report-tool` with `category` (+ optional `note`) — **always pass a reason**, recorded on the report |
 
 > **There is no separate "Decline".** A valid-but-unwanted request (not-planned) is just a
 > **Dismiss** whose *reason* is "not-planned" — the verdict is the same archive action, the
@@ -126,12 +131,14 @@ and cite them *by name* in the fit-check.
 
 Fire in one tool-call block:
 
-1. **Pending reports**: `mcp__kendo__list-reports-tool` with `project_id: <project-id>, status: 0`
-   (0=Pending — filtered server-side, so the response is pending-only).
-2. **Project context**: `mcp__kendo__prepare-project-context-tool` with `project_id: <project-id>`
+1. **Pending reports**: `list-reports-tool` with `project_id: <project-id>, status: 0`
+   (0=Pending — filtered server-side, so the response is pending-only). The tool returns the
+   first 20 reports unless you pass `limit`, and its `truncated` flag says that more wait. Read
+   the whole queue before you state a count in Step 2.
+2. **Project context**: `prepare-project-context-tool` with `project_id: <project-id>`
    — returns `project`, `lanes` (lane IDs), `sprints` (all Planned/Active), `active_sprint`
-   shortcut, `labels` (id + name + color — use `label.id` for `label_ids` filter in search and for
-   `sync-issue-labels-tool` after promoting), `members` (assignee lookup), `current_user`.
+   shortcut, `labels` (id + name + color — use `label.id` for the `label_ids` filter in search
+   and for `label_ids` at promotion), `members` (assignee lookup), `current_user`.
 
 Also read `docs/triage/decisions.md` and load its **Declined patterns** — the reusable "we don't
 do this" rules. You match new pending reports against these in Step 4.
@@ -152,19 +159,20 @@ If zero pending reports, say the queue is clean and stop.
 Fetch the existing-issue set **once** to match reports against — do not re-query per report. In
 parallel:
 
-1. **Active sprint issues**: `mcp__kendo__search-issues-tool` filtered by active sprint (status=1).
-2. **Backlog issues**: `mcp__kendo__search-issues-tool` filtered by the To Do lane (`lane_id` from
+1. **Active sprint issues**: `search-issues-tool` filtered by active sprint (status=1).
+2. **Backlog issues**: `search-issues-tool` filtered by the To Do lane (`lane_id` from
    Step 1).
 3. **Recently-resolved work**: for bug reports especially, also check the **Done lane** (`lane_id`
    from Step 1, most-recently-updated) and recent merges — "we already fixed that" is one of the
    most common and highest-value dismiss reasons, and it only surfaces if you look at closed work.
 
-Extract key fields with `jq`: key, title, lane, sprint, type, priority, label_ids. In Step 4 you
-match each report against this in-context set (no second round-trip per report). You can narrow
+Keep the key fields of each issue: key, title, lane, sprint, type, priority, label_ids. In Step 4
+you match each report against this in-context set (no second round-trip per report). You can narrow
 either search with `label_ids` (resolved from Step 1's `labels` array) when the user wants to
-focus on a specific label.
+focus on a specific label. `search-issues-tool` returns 25 issues unless you pass `limit` (100 at
+most), and its `truncated` flag says that more matched: a set that was cut misses overlaps.
 
-> **Search caveat:** `search-issues` matches a multi-word query as a **literal phrase**, not as
+> **Search caveat:** `search-issues-tool` matches a multi-word query as a **literal phrase**, not as
 > separate words, so `"comment submit shortcut"` can return zero even when a match exists. Prefer
 > **single-word** queries, or rely on the lane fetches above and match in-context.
 >
@@ -201,7 +209,9 @@ or overrides it. The recommendation logic:
 
 For each report, in order:
 
-1. **Read it.** What is the user actually *experiencing*? (Not yet: what did they ask for.)
+1. **Read it.** What is the user actually *experiencing*? (Not yet: what did they ask for.) The
+   list cuts a long description: when `description_truncated` is true, read the whole report
+   with `get-report-tool` first.
 
 2. **Ruled out already?** Two sources, both checked before the fit gate:
    - **Declined patterns.** If the report matches a rule in `docs/triage/decisions.md`'s
@@ -334,7 +344,7 @@ Collect every verdict during Step 4, then execute in batch at the end (parallel 
 
 ### Promote / Combine
 
-Use `mcp__kendo__promote-reports-tool`. Write the issue against the **canonical templates** in the
+Use `promote-reports-tool`. Write the issue against the **canonical templates** in the
 served `kendo-mcp` skill's `references/issue-templates.md` —
 Feature (user story), Bug (cause-known or repro-first), or **Task** (direct description). Do not
 inline or improvise a template.
@@ -352,9 +362,16 @@ Triage-specific deltas to apply on top of the templates:
   - `epic_id` — promote a clustered theme *into* an epic instead of a flat issue.
   - `estimated_minutes` — when the user gives a rough size.
   - `blocked_by_ids` / `blocks_ids` — when the report depends on or unblocks known issues.
-- **Labels**: `promote-reports-tool` does not accept `label_ids`. To attach labels, call
-  `mcp__kendo__sync-issue-labels-tool` immediately after promotion using the new issue's `id`
-  and the label IDs resolved from `labels` in the Step 1 project-context response. Two cases:
+- **Accepted failures** — before the call, read the acceptance criteria you wrote and name what
+  each one defends against. An AC that asks for a guard whose only producer is listed under
+  **Not defended** (a retry or an error state for the project's own backend failing) comes out
+  of the acceptance criteria and goes into Scope › Out with the class name. The builder builds
+  what the acceptance criteria ask, and nothing after triage holds the issue against the ruling.
+  Skip this when the project has no such section.
+- **Labels**: pass `label_ids` in the `promote-reports-tool` call, with the label IDs resolved
+  from `labels` in the Step 1 project-context response. On a Kendo release whose tool takes no
+  `label_ids`, call `sync-issue-labels-tool` right after the promotion with the new issue's `id`.
+  Two cases:
   - **`Ready for Agent`** — applied to every promoted issue whose card scored `ready`
     (Step 4.8), resolved by name from the `labels` array. The user ratified the score with the
     verdict, so no second confirmation. If the label is missing from the project, say so and
@@ -363,23 +380,23 @@ Triage-specific deltas to apply on top of the templates:
     product decision alone and the user chose not to rule on the fork during triage. The ruling
     later flips the label. Same by-name resolution, same skip when it's missing.
   - Any other label only when the user explicitly asks for it.
-  `sync-issue-labels` replaces the whole set, so pass every label the issue should carry in one
-  call.
+  `sync-issue-labels-tool` replaces the whole set, so pass it every label the issue should carry
+  in one call.
 - **Combine**: pass multiple `report_ids` in one call — every report in the batch is promoted to
-  the one new issue, none is dismissed. For a thematic cluster, prefer `create-epic` then promote
+  the one new issue, none is dismissed. For a thematic cluster, prefer `create-epic-tool` then promote
   each into it via `epic_id`.
 - **Standard params**: `project_id: <project-id>`, `lane_id`: the To Do lane id from Step 1;
   `assignee_id` only if the user said who; `sprint_id` only if the user said to add it. If the
   user names a sprint (e.g. "put it in Sprint 12"), the `sprints` array in the Step 1
-  `prepare-project-context` response already covers Planned/Active sprints; call
-  `mcp__kendo__get-sprints-tool` with `project_id: <project-id>` only when the named sprint is
+  `prepare-project-context-tool` response already covers Planned/Active sprints; call
+  `get-sprints-tool` with `project_id: <project-id>` only when the named sprint is
   not in that list.
 
 Fold any design decision the user made during triage into the issue **Context** (not AC).
 
 ### Dismiss (always with a reason)
 
-Run `mcp__kendo__dismiss-report-tool` with the `report_id`, `category` (`not-planned` /
+Run `dismiss-report-tool` with the `report_id`, `category` (`not-planned` /
 `invalid` / `duplicate` / `already-shipped`), and an optional `note` — the reason is recorded
 directly on the report as `dismiss_reason` / `dismiss_reason_note`. No ledger entry to write.
 
@@ -439,13 +456,13 @@ to `docs/triage/decisions.md`.
 
 - **Large queue (>30 pending)**: ask whether to process all, or focus on a date range / reporter.
 - **Reports with attachments**: mention the count — the user may want to view them
-  (`mcp__kendo__fetch-attachment-tool`) before deciding.
+  (`fetch-attachment-tool`) before deciding.
 - **Vague / terse reports**: present as-is; don't auto-dismiss for lack of detail — the user often
   knows what a terse report means.
 - **Recurring dismiss pattern**: if several reports request the same not-planned thing, capture it
   once as a **Declined pattern** in `docs/triage/decisions.md` so the next instance is a
   one-glance Dismiss.
-- **Thematic cluster**: ≥3 reports on one theme → offer an epic (`create-epic` + `epic_id`) rather
+- **Thematic cluster**: ≥3 reports on one theme → offer an epic (`create-epic-tool` + `epic_id`) rather
   than N separate issues or a lossy Combine.
 - **User provides context not in the report**: fold their knowledge into the promoted issue.
 - **Multi-project consumers**: default to `<project-id>` (`issue_tracker_project_id`) but respect

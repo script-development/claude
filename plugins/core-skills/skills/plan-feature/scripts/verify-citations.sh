@@ -3,7 +3,7 @@
 # Resolve every path and symbol a plan is about to cite.
 #
 # Fabricated citations are the failure mode that once cost a plan three
-# reviewer rounds (see references/anti-patterns.md § Calibration): a phantom
+# reviewer rounds: a phantom
 # directory, a phantom namespace, and a route precedent that did not exist —
 # each one a two-second lookup. This script makes the lookup mechanical so the
 # planner cannot self-report its way past it.

@@ -3,9 +3,8 @@ PR screenshots reference. The procedure for looking at changed screens in the ru
 before/after screenshots of them, and keeping a PR body's `## Screenshots` section current one
 screen at a time.
 
-Read by: pr (step 5, Screenshots) and shepard (step 7) use all of it: Look, Record and Attach.
-fix-bug (Phase 8.5) and implement-plan (step 6) use Look only, for their own checks; nothing
-they take reaches a PR. Decisions behind it: docs/plans/pr-screenshots/DECISIONS.md in the
+Read by: pr and shepard use all of it: Look, Record and Attach. fix-bug and build use Look only,
+for their own checks; nothing they take reaches a PR. Decisions behind it: docs/plans/pr-screenshots/DECISIONS.md in the
 claude-2 catalog.
 
 Canonical source: templates/pr-screenshots.md in the claude-2 catalog. core-skills ships an
@@ -49,7 +48,7 @@ printenv CORE_SKILLS_PR_SCREENSHOTS
 
 Any other value: use `live`, and say in one line that the value wasn't recognised, naming it.
 
-Look on its own (`fix-bug`, `implement-plan`) ignores the setting: those skills already decided to
+Look on its own (`fix-bug`, `build`) ignores the setting: those skills already decided to
 drive the browser.
 
 What a look costs, measured: about 1.5k tokens to log in, plus about 1.2k per screenshot Claude
