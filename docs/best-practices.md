@@ -118,9 +118,10 @@ Put it where nothing weighs it:
 | A condition a pattern cannot express | A hook |
 | A property of the code or of a branch | CI, or branch protection on the git host |
 
-The skill then states the rule once, with its reason, and points at the guard.
-`plugins/core-skills/references/hard-rules.md` holds the rules the plugins rely on and says where
-each one is held.
+The skill then states the rule once, with its reason, as its default. Which rules a project
+holds without exception is that project's decision: `/core-skills:install` asks, and the answer
+lives in the project's `.claude/project-context.md` § Enforced rules. A shared skill never
+decides it for every project.
 
 ## After a new model
 

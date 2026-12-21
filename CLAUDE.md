@@ -30,7 +30,8 @@ The skills this team loads in its projects. Most ship as plugins; a few are copi
   `docs/best-practices.md`. Structure built for a weaker model costs tokens and blocks a current
   model's judgement.
 - **A rule that may never break** goes into a hook, a deny rule or CI, not into a sentence in a
-  skill. `plugins/core-skills/references/hard-rules.md` holds the ones the plugins rely on.
+  skill. Which rules those are is each project's decision, recorded in its
+  `.claude/project-context.md` § Enforced rules. No plugin skill brings one along.
 - **A script gets a test beside it** as `<name>.test.sh`. CI finds it without an edit to the workflow.
 - **A decision about a change** goes into the PR body under Decisions. Write no plan docs.
 - **After adding or removing a skill**: update the tables in `README.md` and in the plugin's own

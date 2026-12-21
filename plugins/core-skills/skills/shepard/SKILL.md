@@ -179,10 +179,11 @@ Two more lines to act on:
 It polls the PR, prints one line per change, and exits when the PR merges or closes (§ Keep
 watching).
 
-## Four rules that never break
+## Four rules of the cycle
 
-Each is stated here once, with its reason. A repo can make them hold without this text:
-[`hard-rules.md`](../../references/hard-rules.md) gives the deny rules and hooks to install.
+Each is stated here once, with its reason. They are this skill's defaults. A project decides
+which of them it holds without exception, and with what guard, in `.claude/project-context.md`
+§ Enforced rules. Where that section rules otherwise, it wins.
 
 - **No force-push.** A head that moved under you has to fail the push loudly, not be overwritten.
   So every commit is added on top: no amend and no rebase of what is pushed.

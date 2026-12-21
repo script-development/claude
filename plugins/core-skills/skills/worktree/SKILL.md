@@ -106,9 +106,9 @@ No match means the skill cannot find its script: say so and stop.
 - **A new branch gets no upstream.** A branch cut from `origin/<base>` tracks `origin/<base>` by
   default. Measured on git 2.53: with `push.default=upstream` a plain `git push` then lands on
   the integration branch, and with git's default it refuses and offers
-  `git push origin HEAD:<base>` as its first suggestion. The script cuts with `--no-track`. The
-  rule behind it, no push to the integration branch, is held by the git host and not by this
-  skill: see [hard-rules](../../references/hard-rules.md).
+  `git push origin HEAD:<base>` as its first suggestion. The script cuts with `--no-track`. Whether
+  a push to the integration branch can happen at all is the project's to settle with branch
+  protection: `.claude/project-context.md` § Enforced rules.
 - **A branch that exists is resumed as it is.** It keeps its commits and its own upstream, and
   `--base` does not move it. A branch that exists only on origin is checked out with that branch
   as its upstream, so a push goes back to the same pull request. When a resumed branch tracks

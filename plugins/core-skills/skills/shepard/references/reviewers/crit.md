@@ -67,7 +67,7 @@ What to do with it, before any disposition:
 
 `post.ts` runs `postReplies` and then `resolveSettledThreads`: crit replies with its evidence
 sentence, stamped `<!-- crit-settled -->`, and then resolves the thread itself. Your job ends at
-the reply (SKILL.md § Four rules that never break).
+the reply (SKILL.md § Four rules of the cycle).
 
 **A resolve by anyone else settles nothing.** `resolvedRootIdsOf` (`threads.ts`) counts a thread
 as settled only when crit resolved it. Since 2026-12-04 a thread that a developer resolved stays

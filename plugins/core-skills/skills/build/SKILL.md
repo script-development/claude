@@ -105,10 +105,12 @@ change to auth, money or an LLM prompt, and rarely elsewhere.
 
 ## Commit, push, open the PR
 
-Commit in the project's own message style (`git log` shows it). Two rules may never break, and
-[`hard-rules.md`](../../references/hard-rules.md) gives the deny rules that hold them: the hooks
-are not bypassed, and nothing is pushed to the integration branch. After the first push, check
-that the upstream is your own branch.
+Commit in the project's own message style (`git log` shows it). The work reaches the integration
+branch through the PR, so after the first push, check that the upstream is your own branch. A
+git hook that fails is the project's check saying the commit is not ready: fix what it names.
+`.claude/project-context.md` § Enforced rules says which rules this project holds without
+exception. When one of its guards refuses a command, report that and do not try another
+spelling.
 
 Open the PR with `/core-skills:pr`. It writes the body sections above, posts the feedback on the
 issue and attaches the screenshots. Give it the decisions and the proof from this session.

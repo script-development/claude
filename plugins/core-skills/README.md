@@ -83,11 +83,12 @@ other skills, not people. Each part goes where its reader already looks:
 A project that still holds `docs/plans/` or `docs/bugs/` folders from earlier versions keeps or
 deletes them as it likes: nothing reads them.
 
-## Rules that may never break
+## Enforced rules
 
 A sentence in a skill is a preference the model weighs. A rule that may never break is held by the
-git host, CI, a deny rule or a hook. [`references/hard-rules.md`](references/hard-rules.md) lists
-those rules and says how a project holds each one.
+git host, CI, a deny rule or a hook. Which rules those are is each project's decision: the plugin
+brings none. `/core-skills:install` asks, and the answer goes into the project's
+`.claude/project-context.md` § Enforced rules.
 
 ## MCP servers
 
@@ -127,7 +128,6 @@ Read on demand, never loaded with every session:
 | Reference | What it holds |
 |---|---|
 | [review/](references/review/) | The defect shapes this team met in real reviews. Any review can hold a diff against it |
-| [hard-rules.md](references/hard-rules.md) | The rules that may never break, and how a project holds them |
 | [pr-screenshots.md](references/pr-screenshots.md) | Looking at changed screens and keeping a PR's Screenshots current |
 | [browser-reference-template.md](references/browser-reference-template.md) | Template for a project's own browser reference |
 | [project-context-template.md](references/project-context-template.md) | Every field of `.claude/project-context.md` |

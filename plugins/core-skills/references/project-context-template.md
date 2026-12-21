@@ -181,6 +181,49 @@ Ruled by <owner>, <date> (<issue>).
 - <class>: <guard>.
 ```
 
+## Enforced rules
+
+Used by: build, pr, shepard, fix-bug, worktree. The rules this project has decided may never
+break, and what holds each one. Which rules those are is the project's own decision: no plugin
+skill brings one along, and an empty section means the project enforces none.
+
+The section exists because a sentence in a skill, or in this file, is a preference: the model
+weighs it against everything else it reads. A rule the project wants held without exception is
+held by something that does not weigh. The guards, strongest first:
+
+| Guard | What it holds | Its limit |
+|---|---|---|
+| Branch protection on the git host | No push to a protected branch without a PR and green CI, no force-push to it | Covers the protected branches only. It also covers people |
+| CI | A check that fails the PR whatever happened on the developer's machine, a skipped git hook included | Runs after the push |
+| A deny rule in `.claude/settings.json` | A command a session may not run, such as `Bash(git push --force *)` | It matches the command as written, so another spelling of the same command passes. It stops the plain mistake |
+| A hook (`PreToolUse`) | A condition a pattern cannot express: the target of a push, a flag at any position, a call that resolves a review thread | A script the project writes, tests and maintains |
+
+A deny rule in the project's settings also binds a developer whose own settings allow the
+command, so the team decides it together.
+
+Questions a project usually answers here. Each is a question, not a default:
+
+- May a session push to the integration branch, or only through a PR?
+- May a session force-push?
+- May a commit or a push skip the git hooks (`--no-verify`)?
+- May a session resolve a reviewer's thread?
+
+Write each rule the project decided on, with the guard that holds it and where that guard is set.
+A rule that has no guard yet is written with "nothing yet", so a session knows it is a sentence
+only. A skill that meets a refusal from one of these guards reports it and does not try another
+spelling of the command.
+
+```
+## Enforced rules
+
+Decided by <owner>, <date>.
+
+| Rule | Held by |
+|---|---|
+| <rule> | <guard, and where it is set> |
+| <rule> | nothing yet |
+```
+
 ## References
 
 Every key under `references` shares the one contract in the frontmatter comment: a path from the

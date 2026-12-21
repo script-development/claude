@@ -209,8 +209,8 @@ this for the body:
 load. When the bug shows only after steps, say under `## How it was tested` what the look showed
 after those steps.
 
-Commit in the project's own message style. [`hard-rules.md`](../../references/hard-rules.md) lists
-the rules that may never break on the way to the PR.
+Commit in the project's own message style. `.claude/project-context.md` § Enforced rules says
+which rules this project holds without exception on the way to the PR.
 
 Then report the PR's URL and what you could not check. `/core-skills:shepard` drives the PR from
 there.
