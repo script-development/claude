@@ -1,7 +1,7 @@
 # Security & cost surface
 
-The two censuses below catch the worst findings this review produces. Run both wherever the
-diff adds or moves an entry point, or reaches a language model.
+The two censuses below catch the worst findings a review produces. Run both wherever the diff
+adds or moves an entry point, or reaches a language model.
 
 **Untrusted input reaching a language-model prompt.** List every user-controlled field that
 can reach a prompt-assembly site. For each field, trace the path from its entry point to the
@@ -36,8 +36,8 @@ where a guard has no analogue, say so; do not manufacture a failure.
 security posture that got weaker, even where the new code works as intended. Work per entry
 point and per guarded operation the diff touches: list its guard set at base, list it at head,
 and report every guard that fell out of the set. A removed guard is the finding even though the
-removal is a deletion — tag `provenance` by where the guard lived, and say what the head now
-permits that the base refused. The shapes:
+removal is a deletion — say where the guard lived, and what the head now permits that the base
+refused. The shapes:
 
 - guards weakened or removed: validation, escaping, rate limits, permission checks
 - secrets: credentials in code, tokens in logs, sensitive values in error messages
@@ -51,6 +51,12 @@ permits that the base refused. The shapes:
   that performs it, snapshots read back later instead of taken at action time, an
   outcome or bulk variant no longer recorded — the record of what happened goes absent
   or wrong
+
+**The sink with no input path.** A sensitive sink that no untrusted input reaches at this head
+(a query, a shell command, a file path, a template, a redirect target built from a value) is
+still a finding. Report it as needing a runtime path that does not exist, and do not drop it:
+the next caller that passes user input completes the path. A hop you could not read makes the
+finding unconfirmed, for the same reason.
 
 State what the failure costs: missing authorization on a mutating route or a cross-tenant
 overwrite is a takeover; a default limiter on a paid endpoint or authorization that is too

@@ -24,11 +24,18 @@ obligations this diff creates, not a recital of the list.
 - **The promised behaviour** — user-facing copy that names a system action (an email arrives, a
   file downloads, data is deleted, history is tamper-proof) obligates the implementing path.
   This covers in-app template strings, site guides, API docs, legal pages, generated LLM
-  corpora (an `llms.txt` or `llms-full.txt`) and skill docs alike — in the diff, and sentences
-  elsewhere that this diff's code change made false. Grep for it; an unkept promise is a
-  finding. A claim on a legal page or about data handling, retention, or security posture needs
-  a human's sign-off rather than a rewrite — say which. On the failure path, name what data
-  persists.
+  corpora (an `llms.txt` or `llms-full.txt`) and skill docs alike. Grep for it; an unkept
+  promise is a finding. A claim on a legal page or about data handling, retention, or security
+  posture needs a human's sign-off rather than a rewrite — say which. On the failure path, name
+  what data persists.
+- **The sentence the change made false** — a code change can falsify text the diff never opened.
+  For each change in behaviour, ask which existing sentence that behaviour used to make true.
+  Run the search the other way round: grep the user-facing text for the words a reader would
+  have used for the old behaviour. A renamed field, a narrowed scope, a removed guarantee and a
+  new precondition each leave a sentence somewhere that is now wrong. It is a finding against
+  this diff, because this diff made it false. A reader of the diff alone never sees these
+  sentences, and no author was thinking about them, so spend the effort here before the changed
+  lines of text.
 - **The data already in place** — a schema, default, or config change obligates the backfill for
   rows, tenants, and installs that already exist.
 - **The operational trail** — a new failure mode obligates a signal someone can act on; a new

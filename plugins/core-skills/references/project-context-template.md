@@ -21,17 +21,17 @@
 # The mirror is generated — .githooks/pre-commit copies this file over it automatically
 # whenever this file changes. Edit only this copy; never hand-edit a shipped mirror.
 
-# --- Issue tracking (used by: catchup, newbranch) ---
+# --- Issue tracking (used by: plan-feature, build, pr, fix-bug, worktree) ---
 issue_tracker_skill:   # The skill/command that fetches issue details. Defaults to kendo-mcp
-                       # (this org's in-house tracker) when unset. Set to a different skill
+                       # (this org's in-house tracker; Kendo's MCP server serves it) when unset. Set to a different skill
                        # name if this project uses a different tracker, or to `none` if it
                        # genuinely has no issue-tracker integration.
 issue_tracker_project_id: # This project's id within that tracker (e.g. Kendo's numeric
                        # project_id) — only needed when the resolved tracker scopes calls by
                        # project id. Leave unset if the tracker has no such concept, or if
-                       # issue_tracker_skill is `none`. Used by: newbranch, triage-reports,
-                       # prepare-issue (the latter two from the kendo-pm plugin — this field is
-                       # shared across plugins, not owned solely by core-skills).
+                       # issue_tracker_skill is `none`. Used by: plan-feature, pr, worktree, and
+                       # triage-reports (from the kendo-pm plugin — this field is shared
+                       # across plugins, not owned solely by core-skills).
 
 # --- Directories ---
 # Single-path overrides for where a skill's own output or artifacts live. Every field here
@@ -39,36 +39,18 @@ issue_tracker_project_id: # This project's id within that tracker (e.g. Kendo's 
 # per field below), read once by the skill(s) named, degrading to that skill's own generic
 # default when the field or file is absent — never a hard failure. Add a new field here only
 # when a skill hardcodes a directory convention with no override; don't add one speculatively.
-plan_root:             # e.g. docs/plans — where branch plan folders (PLAN.md, TASKS.md,
-                       # DECISIONS.md) live. A plain path, no placeholders: the folder name
-                       # inside it is set by the skills, not by this field, so the one that
-                       # writes a plan and the one that finds it later always agree. Defaults
-                       # to docs/plans. Set it only when that path clashes with something this
-                       # project already keeps there. Used by: catchup, next, implement-plan,
-                       # task-writer, plan-feature, review-branch, pr, shepard.
-bug_root:              # e.g. docs/bugs — where bug-investigation folders (BUG.md) live. Same
-                       # contract as plan_root; defaults to docs/bugs. Used by: fix-bug,
-                       # review-branch, pr.
 worktree_dir:          # e.g. .claude/worktrees/{slug} — override the default worktree
-                       # location. {slug} is substituted literally. Needed when repo tooling
+                       # location. {slug} is the branch name with "/" as "-"; a path without
+                       # {slug} is used as the parent folder. Needed when repo tooling
                        # sweeps the whole repo root (a docker build context the project's
                        # .dockerignore doesn't exclude it from, a globbing test runner, IDE
                        # indexing). A default already covered by this project's own .gitignore
-                       # is not a reason to override: say so under Worktrees > House rules
-                       # below instead, so worktree can skip its own ignore-list write.
+                       # is not a reason to override: worktree checks that itself.
                        # Used by: worktree.
 
-# --- Review (used by: fix-bug, shepard, plan-feature, surface-reviewer, review-branch,
-#     triage-reports, prepare-issue) ---
-# The field below is read by fix-bug; the body's Review > Accepted failures section by every
-# skill listed (the last two from the kendo-pm plugin).
-bug_runtime_review:    # true — /core-skills:fix-bug also spawns runtime-integrity-reviewer beside
-                       # bug-fix-verifier on a bug branch, and /core-skills:pr points at its report. Off by
-                       # default: a bug branch is gated by the verifier alone, and the pre-PR
-                       # finders don't run on it. Turn it on when bug fixes here regularly
-                       # introduce the defects that reviewer hunts: a stale response assigned
-                       # after a later request, a retry that turns a delete into a no-op, a
-                       # side effect fired inside a transaction. It never blocks the PR.
+# --- Review (used by: plan-feature, build, fix-bug, shepard, triage-reports) ---
+# No field: the body's Review > Accepted failures section is read by every skill listed (the
+# last one from the kendo-pm plugin).
 
 # --- References ---
 # Project-owned reference files that plugin skills read beside their own shipped text. One map,
@@ -80,17 +62,15 @@ bug_runtime_review:    # true — /core-skills:fix-bug also spawns runtime-integ
 references:
   hazards:             # e.g. .claude/references/hazards.md — defect shapes that reached review
                        # in this repo more than once, each with the seam or gate that ends it.
-                       # plan-feature reads it at the Security & Cost Surface for worked
-                       # examples; review-branch hands it to its finders to hunt in their lanes.
-                       # Used by: plan-feature, surface-reviewer, review-branch, fix-bug.
+                       # plan-feature reads it before the first question and at the security and
+                       # cost questions; a review holds a diff against it.
+                       # Used by: plan-feature, fix-bug.
   site_docs_sync:      # e.g. .claude/references/site-docs-sync.md — this repo's source-change →
-                       # docs-page map, replacing the generic categories in the plan's Site
-                       # Documentation Sync table and task-writer's documentation-sync task.
-                       # Used by: plan-feature, task-writer.
+                       # docs-page map. A change that needs a docs page names that page in
+                       # the issue's checks for done. Used by: plan-feature.
   issue_examples:      # e.g. .claude/references/issue-examples.md — filled-in, stack-specific
                        # examples of the tracker skill's issue templates, read beside them
-                       # whenever an issue is written. Used by: kendo-mcp, newbranch,
-                       # task-writer.
+                       # whenever an issue is written. Used by: kendo-mcp, plan-feature.
   agent_ready:         # e.g. .claude/references/agent-ready.md — this project's own calibration
                        # of the Ready for Agent criteria; replaces the generic criteria kendo-mcp
                        # ships. Used by: triage-reports.
@@ -102,10 +82,10 @@ references:
                        # the 2FA code command, and what the local stack cannot show. Local
                        # accounts only. Shaped like this plugin's
                        # references/browser-reference-template.md. Without it, pr takes no
-                       # screenshots and says so in the PR body. Used by: pr.
+                       # screenshots and says so in the PR body. Used by: pr, shepard, build,
+                       # fix-bug.
 
-# --- Worktrees (used by: worktree, commit, newbranch, review-branch, sync-worktrees, shepard,
-#     next, implement-plan, fix-bug) ---
+# --- Worktrees (used by: worktree, sync-worktrees, build, shepard, fix-bug) ---
 integration_branch:    # Override when auto-detection (origin/development, origin/develop,
                        # then the remote default branch) would get it wrong for this project.
                        # sync-worktrees auto-detects differently (origin/HEAD, then main, then
@@ -141,29 +121,21 @@ see the frontmatter comments above for what each one overrides and which skill(s
 section exists so that repetition doesn't accumulate one thin subsection per skill; add a line
 here, not a new `##` heading, the next time a skill hardcodes a directory convention.
 
-- `plan_root` — the directory holding one folder per branch's planning artifacts (`PLAN.md`,
-  `TASKS.md`, `DECISIONS.md`).
-- `bug_root` — the same for bug investigations (`BUG.md`).
 - `worktree_dir` — where a cut worktree lives; see Worktrees below for the richer,
   worktree-specific knowledge this field's own section still carries.
 
 ## Review
 
-- `bug_runtime_review` — opts bug branches into one of the three pre-PR finders. `/core-skills:fix-bug`
-  Phase 8 spawns `runtime-integrity-reviewer` alongside `bug-fix-verifier`, appends its report to
-  BUG.md's `## Verification` below the verifier's verdict, and `/core-skills:pr` points at it from the PR
-  body. The findings inform; the verifier's verdict stays the only gate.
-
 ### Accepted failures
 
-Used by: shepard, fix-bug, plan-feature, surface-reviewer, review-branch, and kendo-pm's
-triage-reports and prepare-issue. The failures this project has decided not to guard against, and
+Used by: plan-feature, build, fix-bug, shepard, and kendo-pm's triage-reports. The failures this project
+has decided not to guard against, and
 the neighbouring ones it still guards. A reviewer that reports every failure case it can construct
 files these one PR at a time, and each guard added to close one is new code the next round
 reviews. This section is the standing answer: shepard declines a finding whose only producer is
 listed as not defended, instead of re-deciding it per finding; triage dismisses a report that asks
-for such a guard, and prepare-issue flags an older issue that still does; a plan or a finder
-stops asking for that guard in the first place. How a reply
+for such a guard, and flags an older issue that still does; a plan or a review stops asking for
+that guard in the first place. How a reply
 closes a reviewer's thread is not written here; shepard owns that for every project.
 
 Write only a ruling the project's owner actually made, with the date or issue that records it. A
@@ -220,10 +192,9 @@ skill, so a new file costs one key rather than a new mechanism.
 ## Worktrees
 
 `integration_branch` is a simple one-line override — see the frontmatter comments above.
-`worktree_dir` lives in Directories above, since it's the same single-scalar-path shape as
-`plan_root`; it's still referenced here in House rules, because the
-knowledge of *why* its default might need overriding (a `.gitignore` that already covers it, a
-build context that sweeps it) is worktree-specific. Everything below `integration_branch` is
+`worktree_dir` lives in Directories above, since it's a single-scalar path; it's still
+referenced here in House rules, because the knowledge of *why* its default might need overriding
+(a build context that sweeps it) is worktree-specific. Everything below `integration_branch` is
 richer, project-verified knowledge that doesn't fit a single scalar, so it lives here as prose
 instead: only write down what you've actually verified in this project, with the reason it's
 true, not what seems like it should be true. A rule without its *why* goes stale silently, and a
@@ -262,7 +233,6 @@ hand), coverage expectations, shared state a worktree mutates that the primary c
 sees (a shared database, cache, or tenant — say what's harmless and what breaks another
 branch), and the order skills should run in to ship.
 
-Also the place for two narrower notes, when they apply: the issue-key format this project's
+Also the place for one narrower note, when it applies: the issue-key format this project's
 tracker expects if it auto-links branches (a truncated or malformed key silently breaks the
-link), and whether `worktree_dir`'s path is already covered by this project's own `.gitignore`
-(if so, `worktree` can skip writing its own ignore-list entry).
+link).

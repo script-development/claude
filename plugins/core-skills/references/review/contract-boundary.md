@@ -19,13 +19,14 @@ it, a validator schema beside the type it claims to prove, a broadcast payload b
 listener, a serializer beside its parser. Diff each pair field by field. A field one side has
 and the other lacks, an optionality or nullability the two sides disagree on, a narrowing one
 side never applies — name which side is wrong and what the disagreement silently accepts or
-drops.
+drops. A caller and its callee are such a pair for an identifier: a human-readable key passed
+where a database id is read, or the reverse.
 
 **Transaction-scope integrity.** For every transaction this diff opens or edits, check what
 runs inside against when its inputs were computed: an identifier resolved before the
 transaction that a step inside renames or deletes out from under a later step; a nested begin
 whose semantics on this stack are savepoint, no-op, or error — name which, from the stack in
-the worktree, never from memory of the ORM; a read outside the transaction feeding a write
+the tree, never from memory of the ORM; a read outside the transaction feeding a write
 inside it; anything fallible, slow, or external inside the closure, holding a database
 connection for its duration. State what a concurrent writer or a mid-transaction failure
 leaves behind.

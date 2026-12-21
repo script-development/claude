@@ -1,84 +1,114 @@
-# Diagnose & propose (Phase 6 mechanics)
+# Diagnose and propose
 
-Phase 6 in SKILL.md is the orchestrator: explain the bug, get a candidate picked, no shipping code touched. This file holds the mechanics each sub-step uses.
+How to get from a reproduced bug to a proposal the developer can say yes to. No shipping code is
+edited on the way: only tests and tagged debug logs. The yes comes first because the proposal is
+where a wrong diagnosis is cheapest to catch.
 
-## Generate hypotheses (skip for path 3b)
+## Compare hypotheses before you settle on one
 
-Before naming a single root cause, generate **3-5 ranked hypotheses** about what's causing the defect. Anchoring on the first plausible idea is the single most common debugging failure — multiple hypotheses force you to actually compare instead of confirming.
+Before you name a root cause, write down several hypotheses and rank them. To anchor on the first
+plausible idea is the most common failure in debugging. With more than one on the table, you
+compare them. With one, you only look for what confirms it.
 
-Each hypothesis must be **falsifiable**:
+Each hypothesis makes a prediction you can test:
 
-> Format: "If `<X>` is the cause, then `<changing Y>` makes the bug disappear / `<changing Z>` makes it worse."
+> If `<X>` is the cause, then `<changing Y>` makes the bug go away, and `<changing Z>` makes it
+> worse.
 
-If you cannot state the prediction, the hypothesis is a vibe — discard or sharpen it.
+A hypothesis without a prediction is a feeling. Sharpen it or drop it.
 
-When the ranking is genuinely ambiguous and the developer is around, surface the ranked list via `AskUserQuestion` before instrumenting — they often have domain knowledge that re-ranks instantly ("we just changed #3 last week") or know what's already been ruled out. Don't block on it; proceed with your top pick if no answer.
+When the ranking is unclear and the developer is there, show them the list before you add any
+logs. They often know what changed last week or what is already ruled out. Do not wait for the
+answer: go on with your first pick.
 
-Skip this step entirely for path 3b (stack trace + mechanical fix) — the trace already tells you the cause; ranking strawmen wastes effort.
+Skip all of this when a trace names the line. The cause is known, and a ranking of invented
+alternatives costs time.
 
-## Pin down the root cause
+## The root cause
 
-Read the code paths again with the repro evidence and the hypothesis ranking in hand. Identify the mechanism, not the symptom. Write 2-4 sentences into BUG.md's **Root Cause**, citing `file:line`. If you can't write a coherent root cause, you don't understand the bug yet — go back to Phase 3 or sharpen your hypotheses.
+Read the code again with the reproduction and the ranking in hand. Name the mechanism, not the
+symptom, in a few sentences with `file:line`. If you cannot write it that plainly, you do not
+understand the bug yet: go back to the reproduction or sharpen the hypotheses.
 
-Update BUG.md Status to `Diagnosed`.
+## Debug logs: tag them
 
-## Debug instrumentation hygiene
-
-If a hypothesis needs probes (extra logs, dumping a value, breakpoint inspection), prefer a debugger / REPL / inline dump at a breakpoint when the env supports it — one inspection beats ten logs. When you do add temporary logs, **tag them** with a fresh 4-hex prefix per investigation:
+When a hypothesis needs a probe, one look in a debugger or a REPL is worth more than ten logs,
+where the environment has one. When you do add temporary logs, give them all one tag, with four
+fresh hex digits for this investigation. For example:
 
 ```
 log.info('[DEBUG-a4f2] handler reached', { id })
-console.log('[DEBUG-a4f2]', 'broadcast payload', payload)
 ```
 
-Cleanup at the end is then a single `grep -rn '\[DEBUG-a4f2\]'` across the source tree — every hit is a leak. Untagged debug logs survive into PRs and pollute production output; tagged logs die together. Run the grep before Phase 8 — any leaked `[DEBUG-` in the diff is obvious regression noise to the verifier and to human reviewers.
+Cleanup is then one command, and every hit is a leak:
 
-## Decompose the fix surface
+```bash
+grep -rn '\[DEBUG-a4f2\]' <source folders>
+```
 
-Before writing candidates, list the **independent sub-concerns** the fix has to address. For each, classify:
+Untagged debug logs survive into the PR and into production output. Tagged ones are removed
+together. Run the grep before the last commit.
 
-- **Settled** — every reasonable implementer would do the same thing. One line, no debate. (e.g. "remove dismissed id from set" — trivial regardless of the click-side decision.)
-- **Ambiguous** — multiple defensible behaviours exist; the developer needs to pick. (e.g. "what should clicking do to the multi-select?")
+## Separate the settled parts from the real choice
 
-Only **ambiguous** sub-concerns go through the candidate matrix below. Settled sub-concerns are stated up front as "we're going to do X — anyone object?" and implemented in Phase 7 without ceremony.
+Before you write candidates, list the separate things the fix has to do. Sort each one:
 
-Bundling settled sub-concerns into the matrix makes the trivial part look hard and dilutes the actual decision. If your candidate list contains entries that all agree on most points, decompose first.
+- **Settled:** every reasonable implementer would do the same. One line, no debate. Example:
+  "remove the dismissed id from the set".
+- **Open:** more than one behaviour can be defended, and the developer has to pick. Example: "what
+  a click does to the multi-select".
 
-## Explain and propose
+Only the open parts get candidates. State the settled parts up front ("we also do X") and build
+them without more discussion. When the settled parts sit inside the candidates, the simple part
+looks hard and the real decision gets lost. Candidates that agree on most points are the sign that
+this step was skipped.
 
-Post a chat message with this shape:
+## The proposal
 
-> **Bug:** <one-sentence symptom restatement>
-> **Root cause:** <2-3 sentences on the mechanism, citing file:line>
-> **Why now:** <if relevant — recent commit, edge case, race>
+Write it in the chat, in this shape:
 
-Then lay out every reasonable fix. Each candidate gets:
+> **Bug:** the symptom, in one sentence.
+> **Reproduction:** the test or the steps, as you wrote them down.
+> **Root cause:** the mechanism, in two or three sentences, with `file:line`.
+> **Why now:** when it helps: a recent commit, an edge case, a race.
 
-- **Name** — short label (e.g. "Guard at the boundary", "Fix the typo")
-- **Change** — one sentence on what code moves
-- **Trade-off** — what this approach costs (scope, complexity, risk)
+Then the fixes. Each candidate has:
 
-Three rules:
+- **a name:** a short label, such as "Guard at the boundary";
+- **the change:** one sentence on what code moves;
+- **the cost:** what this approach costs in scope, complexity or risk.
 
-1. **Always propose at least one** — even when obvious, name it explicitly so the developer can object before code changes.
-2. **Don't invent fake alternatives.** Bugs with one good answer (typo, off-by-one, missing null check) get one candidate: "Single candidate — the typo at `Foo.php:87` is the only place that branch is reachable." Don't pad with strawmen to look thorough.
-3. **Recommend one** when there are 2+ real candidates, with a one-line why.
+Three rules for the candidates:
 
-Cap candidates at 4. More than that means the diagnosis isn't tight enough — go back to root cause.
+1. **Propose at least one**, also when it is obvious. The developer can then object before any
+   code changes.
+2. **Invent no alternatives.** A bug with one good answer gets one candidate, and a line that says
+   so: "One candidate: the typo at `<file:line>` is the only place this branch is reached."
+   Padding with weak options hides that there is nothing to choose.
+3. **Recommend one** when there are two or more real candidates, with the reason in a line.
 
-For Path 3b (stack-trace + mechanical fix), this collapses to a single short message — don't ceremonialise a typo into a four-paragraph proposal.
+A long list of candidates is a sign that the root cause is not pinned down yet. Go back to it
+before you ask.
 
-## Get acceptance via AskUserQuestion
+When a trace names the line, the whole proposal is one short message.
 
-Present as a clickable question — never ask the developer to type. Use `AskUserQuestion` with one option per candidate.
+## Ask for the yes
 
-- **Single candidate:** "Proceed with this fix" / "No, let's discuss"
-- **Multiple:** one option per candidate, plus "Other / discuss"
+Ask with `AskUserQuestion` when the session has it, so that the developer answers with one click:
 
-Keep labels short (a few words) — the trade-offs already live in the chat message above the question, so labels don't need to repeat them.
+- **one candidate:** "Proceed with this fix" and "No, let's discuss";
+- **several:** one option per candidate, and "Other / discuss".
 
-If the developer picks "discuss" or "Other", iterate the proposal and re-ask. Don't start coding. If the diagnosis itself was wrong, update Root Cause before re-asking.
+Keep the labels to a few words. The costs are in the message above the question.
 
-**If a question is rejected with a clarify-request** (i.e. the developer dismisses the AskUserQuestion entirely rather than picking an option): drop the AskUserQuestion shape on the next turn. Ask in plain prose: *"What would you like to clarify about the candidates?"* The rejection signal means the question *framing* is wrong — re-posing with extra options or rearranged labels usually makes it worse. Two consecutive AskUserQuestion rejections is a strong signal the diagnosis itself drifted; return to Root Cause and re-pin before asking again.
+When the developer picks "discuss" or "Other", change the proposal and ask again. Write no fix
+yet. When the diagnosis itself was wrong, correct the root cause before you ask again.
 
-Once a candidate is picked, write a one-liner into BUG.md's **Chosen Approach**, then proceed to Phase 7.
+**When the developer dismisses the question** without picking an option, do not send it again
+with other options or labels. The dismissal says that the question is framed wrong, and a
+rearranged version usually makes it worse. Ask in plain words what they want to clarify. Two
+dismissals in a row are a strong sign that the diagnosis drifted: go back to the root cause before
+you ask again.
+
+A session with no developer at hand sends the same proposal to whoever gave it the task; the
+skill's last section says what to do when nobody answers.

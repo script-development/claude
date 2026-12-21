@@ -53,7 +53,7 @@ Adopters on a different stack should adjust this list to their framework's natur
 
 ## What to answer per in-scope module
 
-For each row in PLAN.md's Key Design Decisions / module-shape table:
+For each new module the change adds:
 
 - **Inputs/outputs** — the smallest interface that does the job
 - **Hidden behaviour** — what this module knows that callers don't have to
@@ -65,7 +65,7 @@ A verdict of "Deep" without the shallow-test reckoning is **not** an acceptable 
 
 ## Resolution
 
-If a module comes back **shallow-and-suspect**, demote or promote it before continuing. Don't ship a five-shallow-modules-glued-together design. Plan-time is the last cheap moment: no pre-PR reviewer grades module depth directly, so a shallow design surfaces later only as the sibling drift and dead scaffolding `precedent-reviewer` flags — after it's built.
+If a module comes back **shallow-and-suspect**, demote or promote it before continuing. Don't ship a five-shallow-modules-glued-together design. Planning is the last cheap moment: nothing later checks a module's depth before it is built, so a shallow design surfaces only as sibling drift and dead scaffolding in review, after it is built.
 
 ## Calibration evidence
 
@@ -77,4 +77,4 @@ Original drafts of rewritten plans show this gate is load-bearing when applied a
 
 ## Output
 
-Goes into PLAN.md's "Key Design Decisions" table (or a dedicated module-shape sub-table) as one row per non-trivial module, with the test seam captured separately under "Testing Strategy". Every row must include the **Shallow-test reckoning** column, not just a verdict label.
+One line per new module on the planning page, under Decisions: the module, its verdict, and the answer to "a method or a parameter for the next use case?". A module that stays shallow for a reason is a decision, and it goes into the PR body under Decisions with that reason.

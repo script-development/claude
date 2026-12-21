@@ -1,51 +1,94 @@
-# Repro paths
+# Reproduce: the three kinds
 
-Phase 3 of `/core-skills:fix-bug` produces **something executable or describable that demonstrates the defect** — that's what Phase 8's verifier checks against. Three valid paths, plus a pre-flight validation step and a hard "cannot reproduce" stop condition.
+A reproduction is something you can run or walk through that shows the defect. It is run again
+after the fix, and that second run is the proof. This file says how to check the report first,
+when each kind of reproduction applies, and what to write down for it.
 
-## Before picking a path: validate the issue's contract
+## First: check the report against the feature
 
-Read the issue's *Expected behaviour* / *Steps to reproduce* section against the feature it touches. The reporter writes user-language; the code encodes maintainer-language. Common gaps:
+Read the issue's expected behaviour and its steps against the feature they touch. The reporter
+writes in a user's words, and the code holds the maintainer's model. Common gaps:
 
-- A bullet says "X should always do Y" but the feature already supports a Y-overriding gesture (e.g. multi-select). The bullet may be the reporter's *symptom* description, not a behaviour contract.
-- A bullet uses a name that resembles a code identifier but means something different in the user's head (e.g. "selected report" in the issue vs. `selectedReports` prop in code).
-- Two bullets contradict each other under realistic feature usage.
+- A line says "X should always do Y", but the feature already has a gesture that overrides Y, such
+  as a multi-select. The line may describe the reporter's symptom, not the behaviour the team
+  wants.
+- A line uses a name that looks like a code identifier and means something else to the reporter:
+  "the selected report" in the issue, a `selectedReports` list in the code.
+- Two lines contradict each other once the feature is used the normal way.
 
-If you spot any of these, **do not write failing tests yet**. Surface the contradiction to the developer in plain prose and ask which model is canonical:
+When you see one of these, write no test yet. Put the contradiction to the developer in plain
+words, and ask which model is the right one:
 
-> The issue says *"X should always do Y"*, but the feature uses gesture Z which would override Y in case W. Is bullet 3 the desired behaviour, or the reporter's symptom-language?
+> The issue says "X should always do Y". The feature has gesture Z, which overrides Y in case W.
+> Is that line the behaviour we want, or the reporter's way to describe the symptom?
 
-Only after the developer confirms the canonical model, pick a path and write tests. Otherwise the failing tests become contractual on a contract the developer never signed off on, and Phase 6 has to walk back the assertions.
+A test written before the answer asserts a contract the developer never agreed to, and the
+diagnosis then has to take the assertion back.
 
-## 3a. Failing test first (default)
+## A failing test (the default)
 
-Write a test that fails on HEAD for the exact reason the user reports, then passes after the fix. Use this when the mechanism is fuzzy — writing the test forces you to pin down the expected behaviour before patching. If the project has a domain-specific testing skill, load it before writing the test.
+Write a test that fails on the branch for the reason the report gives, and passes after the fix.
+Use it whenever the cause is unknown: to write the test you must say what the right behaviour is,
+and that is half of the diagnosis.
 
-The same test becomes the regression gate in Phase 8. Once the fix makes it green, the bug cannot silently come back.
+- The test must fail for the reported reason. Read the failure message: a test that fails on its
+  own setup, or on another assertion, tests something else.
+- When the project has a testing skill for the side you touch, load it before you write the test.
+- The same test stays in the PR. Once the fix turns it green, the bug cannot come back unseen.
 
-**BUG.md "Reproduction Steps" entry:**
-> **Failing test (3a):** `path/to/test.spec.ts::<test name>`
-> Run with: `<exact command>`
+Write down:
 
-## 3b. Test alongside fix (clear diagnosis)
+> **Failing test:** `<path to the test file>`, `<test name>`
+> **Run with:** `<the exact command>`
+> **Fails with:** `<the assertion message>`
 
-When the diagnosis is already done *for* you — stack trace pointing at a line, visible typo, null deref staring at you in a recent diff — a failing-test dance is ceremony. Skip it and ship the regression test in the same commit as the fix.
+## A clear diagnosis (a trace names the line)
 
-**Use only if all of these hold:** the issue includes a stack trace / error log / concrete file:line OR the defect is a self-evident typo/off-by-one/missing null-check; the fix is mechanical (no design judgment); the regression test ships with the fix (not before).
+Sometimes the diagnosis is done for you: a stack trace that points at a line, a typo you can see,
+a missing null check in a recent diff. The trace is the evidence that the bug is real, so the hunt
+for a cause is skipped. The test is not: write a test that takes the same path, see it fail with
+the error the trace shows, then fix. A test that fails another way does not cover the reported
+defect.
 
-In BUG.md's Reproduction Steps, record diagnosis evidence in place of a failing test:
+This kind applies only when both hold:
 
-> **Diagnosis evidence:** `NullPointerException` at `CreateIssueAction.php:87` — thrown when `$project` is null because the caller sends a deleted project ID. No reproduction ceremony; fix + regression test ship together.
+- the issue gives a stack trace, an error log or a concrete `file:line`, or the defect is a typo,
+  an off-by-one or a missing null check that anyone can see;
+- the fix is mechanical: it needs no design judgment.
 
-Path 3b also skips the hypothesis-ranking sub-step in Phase 6 and the post-mortem prompt in Phase 10 — the trace already tells you the cause and the diagnosis didn't surface a structural smell.
+What it skips: the list of hypotheses, the long proposal, and the follow-up line about structure.
 
-## 3c. Manual reproduction (visual / race / cross-tab)
+Write down:
 
-Visual glitches, keyboard interactions across tabs, races only seen in real browsers — describe the steps in BUG.md and ask the developer to confirm manually before fixing:
+> **Evidence:** `<the error>` at `<file:line>`, thrown when `<the condition>`.
+> **Test:** `<path to the test file>`, `<test name>`, run with `<the exact command>`
 
-> **Repro:** open project settings → team, click Invite, press Escape mid-animation. **Expected:** modal closes cleanly. **Actual:** backdrop stays. Confirm?
+## Steps in the running app (rendering, timing, two tabs, one browser)
 
-Do **not** automate a browser to reproduce — browser-automation skills (where they exist) are for verifying finished UI, not reproducing defects.
+Some bugs show only in the running app: a visual glitch, an animation, a key pressed at the wrong
+moment, two tabs at once, one browser. Write the steps so that someone who has not seen the bug
+can follow them:
 
-## Cannot reproduce at all
+> **Steps:** open project settings, Team. Click Invite. Press Escape while the dialog opens.
+> **Expected:** the dialog closes and the backdrop goes.
+> **Actual:** the backdrop stays.
 
-Stop. Ask for more context (steps, browser, tenant, role, data state). Don't proceed on "probably this".
+Then run them:
+
+- **With a browser reference** (`references.browser` in `.claude/project-context.md`) and browser
+  tools in the session: follow the Look part of
+  [`pr-screenshots.md`](../../../references/pr-screenshots.md) and walk the steps yourself.
+- **Without them:** ask the developer to walk the steps and confirm what they see.
+
+A look through browser tools can miss a bug that depends on timing: a key pressed in the middle of
+an animation, two tabs that act at once. When the steps do not show the bug under the tools, that
+is not "cannot reproduce". Ask the developer to run them by hand.
+
+Once the cause is known, check again whether a test can hold it. The glitch on screen often has a
+state behind it that a test can assert, and then the failing test comes before the fix as usual.
+When no test can hold the bug, these steps are the proof: they are run again after the fix.
+
+## Cannot reproduce
+
+Stop. Ask for more context: the steps, the browser, the tenant, the role, the state of the data.
+Do not go on with "probably this": a fix for a bug you never saw cannot be proven.

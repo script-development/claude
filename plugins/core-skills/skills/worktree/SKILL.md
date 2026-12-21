@@ -1,215 +1,193 @@
 ---
 name: worktree
 description: >
-  Cut a fresh git worktree in the current repo and set it up — branch, dependencies, env files,
-  ready to work. Project-agnostic: auto-detects the integration branch and the setup steps, and
-  reads .claude/project-context.md's Worktrees section for this project's own overrides and
-  house rules when one exists. Handles new work off the integration branch and existing branches
-  you want to resume, fix, or review. Then hands back the path and stops; what you do in there is
-  yours.
-  Use whenever the user says "cut a worktree", "new worktree", "/worktree", "fresh worktree for
-  ABC-####", "work on this in a worktree", "let me fix that branch somewhere else", or is
-  starting any parallel piece of work in any git repository.
+  Start work on a branch: cut a git worktree for it, or switch the current checkout to it, from
+  the freshly fetched integration branch, with the env files copied and no upstream that points
+  at the integration branch. The one way to make or resume a branch in a project. Use when the
+  user wants a worktree, a new branch, to start or pick up an issue, to resume or review an
+  existing branch in a checkout of its own, or to work on several things in parallel.
 ---
 
-# worktree — cut one and get out of the way
+# worktree: start work on a branch
 
-This skill does one thing — produce a working checkout of the **current repo** at a new path. It
-does not decide what you build there. Feature, bug, refactor, CI fix, spike, review of someone
-else's branch: all the same job up to the hand-back.
+This skill is the one way to start work on a branch. It makes a new branch for an issue or an
+idea, or resumes a branch that exists, and gives that branch a checkout: a git worktree of its
+own, or the current checkout for a developer who works in one.
 
-Project-specific overrides and house rules come from `.claude/project-context.md` at the root of
-the project this skill is running in — `integration_branch`, `worktree_dir`, and the
-`## Worktrees` body section; see Step 0 and this plugin's README for how that file and its
-notation work.
+Done means all of this holds:
 
-## 0 · Identify the repo
+- the branch is checked out, and a new branch starts at the integration branch as origin has it
+  now;
+- a new branch has no upstream;
+- a worktree has the primary checkout's env files;
+- the dependencies are installed, when the work will run the code;
+- the issue is in progress on the board, when the project's tracker can do that in one call;
+- the developer has the hand-back.
 
-```bash
-git rev-parse --show-toplevel
-```
+What gets built on the branch is not this skill's business. When the request named only the
+branch or the worktree, stop after the hand-back. When it also named the work, or another skill
+runs this one as its first step, go on with that work in the new checkout.
 
-Not inside a git repository — stop: *"worktree needs a git repo to cut from."*
+## Name the branch
 
-Then look for `.claude/project-context.md` at the repo root. If it exists, read its
-`integration_branch` and `worktree_dir` frontmatter fields and its `## Worktrees` body section
-now — they override the defaults in Steps 1–3 below. If it does not exist, run on the defaults
-and say so in the hand-back. Never refuse a repo just because it has no file — the no-file path
-is the normal one for a project that hasn't needed an override yet.
+The script takes one branch name. Make it from the request:
 
-## 1 · Name it and pick the base
-
-`$ARGUMENTS` is free text. Resolve it to a **branch**, a **slug**, and a **base**:
-
-| What you were given | Branch | Base |
-|---|---|---|
-| Issue key — `ABC-1163` | `ABC-1163-<slug>` from the issue title | integration branch |
-| Free text — "fix the density pipeline" | `<slug>` — `fix-density-pipeline` | integration branch |
-| An existing branch name | that branch, unchanged | the branch itself |
-| A PR number or URL | that PR's head branch | the branch itself |
-
-Slug: kebab-case, max ~5 words. With an issue key, keep the full key first (`ABC-1163`, not
-`ABC-163`) so trackers that auto-link branches still match.
-
-**Integration branch** — first match wins:
-
-1. `integration_branch` in `.claude/project-context.md`, if set.
-2. `origin/development`, then `origin/develop`, if either exists after a `git fetch origin`.
-3. The remote default branch: `git symbolic-ref --short refs/remotes/origin/HEAD` (run
-   `git remote set-head origin -a` first if that ref is unset).
-
-Ask only if `$ARGUMENTS` is empty or genuinely ambiguous between a new branch and an existing
-one. Otherwise pick and say what you picked.
-
-**A request for N parallel slots is its own shape, and the table above does not cover it.** "Set
-me up three worktrees so I can work in parallel", with no work named, is not free text to slug —
-slugging the sentence yields one branch named after the request. Cut N worktrees on placeholder
-branches (`wt1`, `wt2`, …), say plainly that the names are placeholders, and hand back the
-rename: `git -C <path> branch -m <REAL-BRANCH>`, or `git -C <path> switch -c <REAL-BRANCH> <base>`
-once the work has a name. Do not invent ticket keys to fill the slots, and do not ask which three
-tickets — the developer asked for capacity, not for an assignment.
-
-## 2 · Cut it
-
-```bash
-REPO=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
-WT="$REPO/<worktree_dir, {slug} substituted, or the default .claude/worktrees/<slug>>"
-git -C "$REPO" fetch origin
-```
-
-**Make sure the worktree root is ignored** — without touching any tracked file (skip this if
-`.claude/project-context.md`'s House rules say the path is already covered by the project's own
-`.gitignore`):
-
-```bash
-git -C "$REPO" check-ignore -q <worktree-parent-dir> || \
-  echo "<worktree-parent-dir>/" >> "$(git -C "$REPO" rev-parse --path-format=absolute --git-common-dir)/info/exclude"
-```
-
-`info/exclude` is a local-only ignore list: same syntax as `.gitignore`, never committed, never
-seen by teammates. Caveat: tools that sweep the whole repo root (a docker build context, a test
-runner globbing from `/`, IDE indexing) will still *see* a nested worktree. If a project's
-tooling does that, set `worktree_dir` in `.claude/project-context.md` to a sibling directory
-instead — note it there once you find out.
-
-**New branch** — off the integration branch:
-
-```bash
-git -C "$REPO" worktree add -b <branch> "$WT" <base>
-git -C "$WT" branch --unset-upstream
-```
-
-`--unset-upstream` is load-bearing. Branching from `origin/<integration>` makes git track that
-remote branch, so a later `git push` would update the integration branch itself.
-
-**Existing branch** — resuming work, fixing CI, reviewing someone else's PR:
-
-```bash
-git -C "$REPO" worktree add "$WT" <branch>
-```
-
-No `-b`, no `--unset-upstream` — the branch already tracks its own remote, which is what you want
-for a push-back-to-the-same-PR fix. If the branch is only on the remote, use
-`git -C "$REPO" worktree add "$WT" -b <branch> origin/<branch>` and leave the upstream alone.
-
-A branch can only be checked out in one worktree. If git refuses because it is already checked
-out, say where it is and stop — do not force it.
-
-If the *path* exists, append `-2`, then `-3`. Never reuse a dirty worktree.
-
-## 3 · Set it up
-
-`.claude/project-context.md`'s Worktrees → Setup section wins outright when it exists — run its
-commands, respect its do-nots, skip the detection below. Otherwise, detect:
-
-**Env files** — copy every gitignored `.env*` file from the primary checkout to the same
-relative path in the worktree:
-
-```bash
-git -C "$REPO" ls-files --others --ignored --exclude-standard --directory \
-  | grep -E '(^|/)\.env[^/]*$' \
-  | while read -r f; do mkdir -p "$WT/$(dirname "$f")"; cp "$REPO/$f" "$WT/$f"; done
-```
-
-**Dependencies** — for each lockfile in the repo root or one level down (skip ignored
-directories like `node_modules/`, `vendor/`):
-
-| Lockfile | Command (aimed at its directory) |
+| The request gives | The branch |
 |---|---|
-| `composer.lock` | `composer install -d <dir>` |
-| `package-lock.json` | `npm install --prefix <dir>` |
-| `pnpm-lock.yaml` | `pnpm install -C <dir>` |
-| `yarn.lock` | `yarn --cwd <dir>` |
-| `uv.lock` | `uv sync` from `<dir>` |
-| `poetry.lock` | `poetry install` from `<dir>` |
-| `Cargo.lock`, `go.sum` | nothing — the build fetches |
+| An issue key | `<key>-<slug>`: the key, then a short kebab-case slug of the issue's title |
+| Free text | a short kebab-case slug of it |
+| A branch that exists | that branch, unchanged |
+| A pull request | its head branch, unchanged |
 
-Skip the installs when the lockfiles are unchanged from the primary and you are only reading.
+- **The branch name holds the issue key, written as the tracker prints it**: `ABC-0141`, not
+  `ABC-141`. A tracker that follows the code host's webhooks finds the issue by the key in the
+  branch name. A branch without the key, or with a shortened key, leaves the issue where it was,
+  and no error says so. When `## Worktrees` › House rules in `.claude/project-context.md` gives
+  this project's own form, that form wins.
+- **Look for a branch the issue already has before you make one.** After a `git fetch`,
+  `git branch -a --list '*141*'` shows every branch that holds the issue's number, also one a
+  colleague named by hand. Resume that branch. A second branch splits the work on one issue.
+- **Ask only when the request gives nothing to name the branch from.** Otherwise pick a name and
+  say which one you picked.
+- **A request for several parallel checkouts names no work.** "Set me up three worktrees" is not
+  text to turn into a slug: that gives one branch named after the request. Cut one worktree per
+  slot on placeholder branches (`wt1`, `wt2`, …), say that the names are placeholders, and give
+  the rename for later: `git -C <path> branch -m <branch>`. Do not invent issue keys and do not
+  ask which issues: the developer asked for room, not for an assignment.
 
-Do not invent setup beyond this — no services, no databases, no port juggling. If a project needs
-more (or explicitly less), that belongs in its `.claude/project-context.md`, not in guesswork.
-
-**One exception, and only when more than one worktree will be live at once: shared state OUTSIDE
-the checkout.** Everything above isolates what sits *inside* the directory — deps, env files — and
-that is all a single extra worktree needs. Two working worktrees also contend for whatever those
-env files point *at*: a development database, a dev-server port, a cache or queue namespace, an
-upload bucket. Left alone the second worktree does not fail — it quietly shares the first one's,
-and the symptom surfaces later as a migration nobody ran or a frontend talking to the wrong
-backend. So when the developer asks for parallel slots, say which shared resources this project
-has and what the per-worktree arrangement is. **Do not derive it — the specifics are per project
-and belong in `.claude/project-context.md`'s `## Worktrees` section.** With no such section, name
-the collisions you can see in the env files and hand the decision back rather than provisioning a
-database on a hunch.
-
-## 4 · Hand back and stop
-
-Report:
-
-```
-Worktree: <path>
-Branch:   <branch>  (base: <base>)
-Deps:     <what was installed>
-Rules:    <one line per house rule from .claude/project-context.md's Worktrees section — or "no project-context.md, ran on defaults">
-Next:     cd <path>
-```
-
-Then **stop**. Do not start the work. Do not guess whether this is a feature, a bug, or a CI fix.
-The developer picks from here.
-
-If they asked for a worktree *and* named the work in the same breath, go straight on into that
-work — but from `$WT`, and only the work they named.
-
-## Cleaning up
-
-When a branch is merged:
+## Cut it
 
 ```bash
-git -C "$REPO" worktree remove "$WT"
-git -C "$REPO" worktree prune
+bash <skill dir>/scripts/cut.sh <branch>                  # a worktree for the branch
+bash <skill dir>/scripts/cut.sh --here <branch>           # the current checkout, no worktree
+bash <skill dir>/scripts/cut.sh --base <other> <branch>   # a new branch off another branch
 ```
 
-`worktree remove` refuses on uncommitted changes. That refusal is a feature — look before you
-pass `--force`.
+Run it from anywhere inside the repository. One call cuts one branch.
 
-## Adding project context for worktrees
+A worktree is the default. It leaves the current checkout and the app that runs from it as they
+are, so a session can work beside the developer and beside other sessions. Use `--here` for a
+developer who works in one checkout: they asked for a branch, not a worktree, and their editor
+and their running app must follow the branch. Use `--base` for work that builds on a branch that
+has not merged yet.
 
-When a project earns verified, repeatable knowledge — an integration branch that is not
-detectable, setup beyond the lockfile table, hazards, house rules — add it to that project's
-`.claude/project-context.md`, under `## Worktrees` (plus the `integration_branch`/`worktree_dir`
-frontmatter fields if either default is wrong). If the project doesn't have the file
-yet, `/core-skills:install` creates it from this plugin's starter template
-(`references/project-context-template.md`).
+Cut with the script also where Claude Code's own worktree tool is at hand. That tool cuts from
+the remote's default branch or from the local HEAD, and does not read this project's integration
+branch. It can move the session into the worktree the script made, by its path.
 
-Only write down what was verified in that project, with the reason it is true. A rule without its
-*why* goes stale silently — and because this section overrides the setup detection outright, the
-skill follows a wrong line rather than falling back.
+**Find `<skill dir>` first.** A repo may check in its own copy of this skill under
+`.claude/skills/`, and that copy wins because its team maintains it. Then comes this plugin's
+install, then a user-level install:
 
-## What this skill never does
+```bash
+skill_dir=
+[ -d .claude/skills/worktree ] && skill_dir=$(cd .claude/skills/worktree && pwd)
+if [ -z "$skill_dir" ]; then
+  # sort -V, not the glob's own order: that order is lexical and ranks 0.3.0 above 0.22.0.
+  skill_dir=$(for d in "$HOME"/.claude/plugins/cache/*/core-skills/*/skills/worktree; do
+    [ -d "$d" ] && printf '%s\n' "$d"
+  done | sort -V | tail -n 1)
+fi
+[ -z "$skill_dir" ] && [ -d "$HOME/.claude/skills/worktree" ] && skill_dir="$HOME/.claude/skills/worktree"
+echo "skill_dir=$skill_dir"
+```
 
-- Never writes into the checkout it was invoked from.
-- Never edits a tracked file to make room for a worktree (`info/exclude`, not `.gitignore`).
-- Never leaves a *new* branch tracking the integration branch.
-- Never forces a branch out of a worktree that already has it.
-- Never starts the work unless the developer named it.
-- Never invents project-specific setup that is not in `.claude/project-context.md` or the
-  lockfile table.
+No match means the skill cannot find its script: say so and stop.
+
+### What the script does, and the trap each step guards
+
+- **It fetches origin first, and stops when the fetch fails.** A branch cut from a stale
+  `origin/<base>` starts behind, and nothing says so. Without the fetch, a branch that exists
+  only on origin also reads as new and is cut a second time.
+- **It picks the integration branch.** `integration_branch` in `.claude/project-context.md`
+  when set, else `origin/development`, then `origin/develop`, then the remote's default branch.
+  A base that somebody named, in that file or with `--base`, and that origin does not have is
+  refused. Detection does not replace it.
+- **A new branch gets no upstream.** A branch cut from `origin/<base>` tracks `origin/<base>` by
+  default. Measured on git 2.53: with `push.default=upstream` a plain `git push` then lands on
+  the integration branch, and with git's default it refuses and offers
+  `git push origin HEAD:<base>` as its first suggestion. The script cuts with `--no-track`. The
+  rule behind it, no push to the integration branch, is held by the git host and not by this
+  skill: see [hard-rules](../../references/hard-rules.md).
+- **A branch that exists is resumed as it is.** It keeps its commits and its own upstream, and
+  `--base` does not move it. A branch that exists only on origin is checked out with that branch
+  as its upstream, so a push goes back to the same pull request. When a resumed branch tracks
+  the integration branch, the script warns and prints the command that drops the upstream. It
+  does not change a branch it did not make.
+- **A branch is never forced out of the checkout that has it.** Git allows a branch in one
+  checkout at a time. A branch that already has a worktree gets that worktree back. A branch
+  that the primary checkout holds is refused with the path, and so is `--here` for a branch
+  that another checkout holds.
+- **The worktree lands in `.claude/worktrees/<branch>`**, with `/` in the branch name as `-`, or
+  where `worktree_dir` in `.claude/project-context.md` says. A path that exists is not reused:
+  the script appends `-2`, then `-3`.
+- **No tracked file changes to make room for it.** When the project's `.gitignore` does not
+  cover the worktree's folder, the script adds it to `.git/info/exclude`, the ignore list that
+  is never committed. Git then ignores the folder, but a tool that sweeps the whole repository
+  root still sees it: a container build context, a test runner that globs from the root, an
+  editor's index. When this project has such a tool, set `worktree_dir` to a folder beside the
+  repository.
+- **It copies the primary checkout's gitignored `.env*` files** to the same relative paths.
+  Tracked files come from git. A file under an ignored folder does not travel. A file the
+  worktree already has is kept, because a difference is more often a deliberate override than
+  drift. `/core-skills:sync-worktrees` catches a worktree up later.
+- **It installs nothing and starts nothing.** It lists the lockfiles it found, with the install
+  command each asks for.
+
+A refusal ends with a non-zero exit and one line that says what to do. Do not redo the cut by
+hand with git: every refusal guards one of these traps. Report the line to the developer. An
+unattended session puts it in its report and stops there.
+
+## After the cut
+
+The script prints the hand-back: the path, the branch, the base, the env files it copied, the
+installs the lockfiles ask for, and its warnings. Three things are left to the session, because
+each needs a judgment the script cannot make.
+
+**Set it up.** When `## Worktrees` › Setup in `.claude/project-context.md` exists, it replaces the
+`Deps:` lines: run its commands and respect what it says not to run. Otherwise run the installs
+the hand-back lists. Skip them when the session will only read the code, such as a review:
+reading needs no dependencies. The script knows the lockfiles of Composer, npm, pnpm, yarn, uv
+and poetry, at the root and one level down. Add no setup of your own: no services, no
+databases, no ports. Those differ per project, and a guess provisions the wrong thing.
+
+**Pass the shared-state warning on when more than one checkout will run at once.** The copied
+env files point the worktree at the same database, ports, cache, queue and bucket as the primary
+checkout. The second checkout does not fail on that. It uses the first one's state, and the
+symptom comes later: a migration that nobody ran, a frontend that talks to the wrong backend.
+When `## Worktrees` in `.claude/project-context.md` holds this project's arrangement, follow it.
+When it does not, name the keys from the warning and leave the decision to the developer.
+
+**Update the board.** When the work has an issue and the project's tracker has one call that
+starts work on an issue, make that call once after the cut, with the branch name. The tracker
+skill is the one `issue_tracker_skill` in `.claude/project-context.md` names. The
+[project context template](../../references/project-context-template.md) gives the default for
+an unset field. With no tracker, or a tracker without such a call, leave the board alone: the
+branch name holds the key.
+
+Then give the developer the hand-back: the script's lines, what you installed, what the board
+call changed, and one line per house rule from `## Worktrees`. Say so when the project has no
+`.claude/project-context.md` and the cut ran on defaults.
+
+## What the project context file holds
+
+`.claude/project-context.md` at the repository root holds this project's own facts. A project
+without the file is fine: the skill runs on its defaults.
+
+- `integration_branch` and `worktree_dir`: the script reads both.
+- `issue_tracker_skill`: the tracker skill for the issue's title and for the board call.
+- `## Worktrees`: Setup, Gates and House rules. Read it after the cut and follow it. House rules
+  hold what the code does not show, such as the form of the issue key in a branch name, or state
+  that a worktree shares with the primary checkout.
+
+When a project earns a fact of this kind, write it there: an integration branch that detection
+gets wrong, setup beyond the lockfiles, a shared resource and its arrangement. Write only what
+was verified in that project, with the reason it is true. These sections replace the defaults,
+so the skill follows a wrong line and does not fall back. `/core-skills:install` makes the file
+when the project has none.
+
+## When the branch has merged
+
+`git worktree remove <path>` takes the worktree away. It refuses when the worktree holds
+modified or untracked files. Read them before you pass `--force`, because they exist nowhere
+else. The local branch stays until you delete it.

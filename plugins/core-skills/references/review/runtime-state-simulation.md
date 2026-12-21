@@ -4,10 +4,19 @@ A clean static diff is not proof of behaviour. Execute the changed code — in y
 read-only probe — along the paths the happy-path test never takes. For each path below that the
 diff can reach, say what happens; for each it cannot, say why not.
 
+When two readings of the code are both arguable, probe instead of hedging. Run the pure logic
+with a one-line interpreter call (`node -e`, `php -r`, `python3 -c`, or this repo's equivalent)
+where it needs no booted app. A claim that needs a booted app, a database or a tenant stays
+unconfirmed. Name the probe and its result in the finding's trace. A probe that clears the code
+is worth as much: report no finding, and name the probe in the checked list.
+
 - **The second and Nth loop iteration** — state read after the first write; a per-iteration
   query, relation load, audit row, broadcast serialization or SDK call (also an N+1).
 - **The cancelled or partial path** — a new guard that locks the user out for good; a
-  half-written row; a step that ran and cannot be undone.
+  half-written row; a step that ran and cannot be undone. Two shapes recur: a dedup or
+  idempotency row committed before the fallible call it guards, so the retry is refused as a
+  duplicate of work that never happened; and a resource created and then orphaned when a later
+  step throws — name who pays for it.
 - **The row, tenant, or install that already exists** — an edited schema, a new default, a
   backfill that no-ops on rows already in place.
 - **The non-default toggle** — a positional selector, a magic offset, or an index assumption

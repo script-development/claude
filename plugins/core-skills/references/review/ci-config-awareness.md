@@ -1,15 +1,15 @@
 # CI-config awareness
 
-What you can read of CI is point-in-time; the run this merge triggers has not happened, and
-before the PR exists there is no check state to read. Two censuses, both answered from the
-CI workflow files in the tree (`.github/workflows/`, or the repo's equivalent), never from a doc
-or a test header that says CI enforces something. A repo with no CI config in the tree: say so
-in `checked` and stop.
+What you can read of CI is point-in-time: the run this merge triggers has not happened, and
+before the pull request exists there is no check state to read. Two questions below, both
+answered from the CI workflow files in the tree (`.github/workflows/`, or the repo's equivalent),
+never from a doc or a test header that says CI enforces something. A repo with no CI config in
+the tree: say so in the checked list and stop.
 
 A workflow that delegates carries no steps to read. A job whose body is `uses:
 <owner>/<repo>/.github/workflows/<file>@<ref>` runs its steps from another repository that is
-not in this worktree. Name the job and its `uses:` target in `checked`, say the steps are
-unreadable from this tree, and file no absence: "CI never runs X" about a delegated job is a
+not in the tree. Name the job and its `uses:` target in the checked list, say the steps are
+unreadable from this tree, and report no absence: "CI never runs X" about a delegated job is a
 claim about a file you do not have. A composite action (`uses:` on a step) hides its steps the
 same way.
 
@@ -19,7 +19,7 @@ pre-existing untested files; a matrix leg added or removed changes what a green 
 A ruleset edit that narrows what a gate inspects is a change to the gate. Name the gate and
 what it will do on the next run.
 
-**The gate a diff never arms.** Two censuses, each with its own line in `checked`.
+**The gate a diff never arms.** Two censuses, each with its own line in the checked list.
 
 *The filter census, per path.* Enumerate the top-level directories the diff touches. For each
 workflow with a `paths:` or `paths-ignore:` filter on `pull_request`, say whether every touched
