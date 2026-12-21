@@ -1,7 +1,7 @@
 {
   "name": "core-skills",
   "displayName": "Core Skills",
-  "version": "0.33.0",
+  "version": "0.34.0",
   "description": "Project-agnostic skills for planning, building and shipping a change, bundled into one installable plugin. Each skill reads .claude/project-context.md for any project-specific facts it needs. Currently: install, plan-feature, build, pr, shepard, fix-bug, worktree, sync-worktrees.",
   "keywords": [
     "install",

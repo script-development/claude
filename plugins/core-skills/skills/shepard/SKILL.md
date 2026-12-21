@@ -58,6 +58,10 @@ same way: "`test-unit` is red on `main` at `<sha>`, and this branch touches no s
 
 - **In the code.** Read the code the finding names, or the log the job produced, before you decide.
   A disposition guessed from the finding's text is the mistake the reviewer is accused of.
+- **In crit's own words, when you cannot follow the finding.** Write `@crit-ai explain` as a reply
+  under it, and choose the disposition after crit's answer lands. A refutation of a finding you did
+  not understand costs a round: crit checks it against the code and keeps the thread open
+  (`references/reviewers/crit.md` § 6).
 - **At every site the reviewer named.** A body or a trace that names three `path:line`s is one
   finding about one mechanism. Read all three, drop the sites where the defect does not hold, and
   ask what produces it at the rest: a shared helper, a flag checked in every caller, a value read
@@ -193,9 +197,11 @@ which of them it holds without exception, and with what guard, in `.claude/proje
   later. On crit#211 its one read of the threads finished 20 s after the push, three seconds before
   a reply that was posted after the push. A reply the reviewer did not see costs a whole round.
 - **Do not resolve the reviewer's thread.** crit closes its own threads, with the evidence it read.
-  A thread you resolve is folded away on the PR while nothing has judged it, so a wrong resolve
-  hides a live defect, and a thread left open costs one round at most. crit's `@crit-ai dismiss`
-  command settles a thread the same way, so it is the developer's to give, never the session's.
+  A resolve by hand settles nothing: crit reads the thread again in its next round and rules on
+  it. The resolve only folds the thread away from people, so it hides a finding that is still
+  open. crit's `@crit-ai dismiss` is the opposite: it settles the thread for good, and nothing
+  checks it afterwards. So a session writes it only for an ACCEPTED finding
+  (`references/reviewers/crit.md` § 6).
 
 ## Before the first cycle
 
@@ -388,7 +394,7 @@ gh api repos/<owner>/<repo>/pulls/<n>/comments --method POST \
 | **FIX** | What changed and where: "fixed at `<sha10>`", the mechanism in one line, every site touched |
 | **DESIGN CALL** | The call the developer made and its grounds, and the fix, if one landed |
 | **FOLLOW-UP** | The behaviour, and the issue key or report title that owns the fix, spelled in full |
-| **ACCEPTED** | The behaviour, the conditions the failure needs and why they cannot hold, and the leftover risk accepted out loud. On the project's ruling: the behaviour, **declined** (the guard asked for) or **accepted** (the leftover risk), and the class from Accepted failures with its reason in your own words, because the reviewer cannot be relied on to read `.claude/` |
+| **ACCEPTED** | The behaviour, the conditions the failure needs and why they cannot hold, and the leftover risk accepted out loud. On the project's ruling: the behaviour, **declined** (the guard asked for) or **accepted** (the leftover risk), and the class from Accepted failures with its reason in your own words, because the reviewer cannot be relied on to read `.claude/`. Or the same text as the reason of `@crit-ai dismiss`, which settles the thread at once (`references/reviewers/crit.md` § 6) |
 | **WRONG** | The refutation, with the `file:line` that carries it, as a claim the reviewer can check |
 
 `references/reviewers/crit.md` § 3 has the wording crit reads as fixed, passed and conceded, with
@@ -472,6 +478,10 @@ CI now: 1 job still red, run in progress
 The last report adds: the head you pushed, the issues and reports filed with their keys or
 titles, the CI state, whether repo notes were found or the defaults were used, and the watch (its
 interval, the surfaces it reached, and that it ends with this session).
+
+**Every `@crit-ai dismiss` goes into the report**, in the cycle that wrote it, with the thread and
+the reason. A dismiss settles a thread for good in the name of the session's user, and nothing
+checks it afterwards, so that person must see each one.
 
 **A problem with the task itself goes first in the report**, with what you found and what would
 unblock it: no PR to push to, a required check that can never report, a design call nobody was
