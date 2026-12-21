@@ -1,95 +1,48 @@
 ---
 name: nightwatch-mcp
 description: |
-  Nightwatch error and performance monitoring. Use when checking production or staging
-  errors, triaging exceptions, investigating slow routes, reviewing application health, or managing
-  issue status (resolve/ignore). Also use when the user mentions Nightwatch, production errors,
-  exceptions, slow endpoints, or application monitoring. ALWAYS use this skill before calling any
-  mcp__nightwatch__ tool.
+  Check an application's errors and slow requests in Nightwatch through its MCP server: triage
+  exceptions, look into a slow route, job or command, and resolve or ignore an issue. Use when the
+  developer asks about production or staging errors, application health or Nightwatch. It holds
+  the team's convention for the application and environment IDs, and what the server's tool list
+  does not say.
 ---
 
-# Nightwatch Monitoring
+# Nightwatch
 
-Triage production/staging issues using the Nightwatch MCP server.
+Answer a question about an application's errors or slow requests from Nightwatch. **Done means**
+the developer has the answer with the evidence from Nightwatch (the issue, its stack trace, how
+often it happens), and the project's `CLAUDE.md` holds the IDs for the next session. The server's
+own tool list describes the tools; this skill holds the rest.
 
-## First-time setup: pre-resolve IDs for this project
+## The IDs are written once, in the project's CLAUDE.md
 
-Before any other call, resolve the application and environment IDs **once** so subsequent calls can pass them directly without lookup.
+The issue tools take the application ID, and an environment ID to narrow a call to one
+environment. Read both from the `Nightwatch` section of the project's `CLAUDE.md` (root or
+`.claude/`). Look them up with `list_applications` and `list_environments` only when that section
+is missing, or when the developer asks. Then give the developer this table to record, so that the
+next session skips the lookup:
 
-1. Look in the project's `CLAUDE.md` (root or `.claude/`) for a `Nightwatch` section listing pre-resolved IDs. If present, use those and skip the rest of this section.
-2. Otherwise, call `mcp__nightwatch__list_applications` to find the application for this project (match by name or URL), then `mcp__nightwatch__list_environments` for that application.
-3. Report the resolved IDs to the user and ask them to record the table below in their project `CLAUDE.md` so future sessions skip the lookup:
+```markdown
+## Nightwatch
 
-   ```markdown
-   ## Nightwatch
+| Key | Value |
+|-----|-------|
+| Application | <name> |
+| Application ID | <uuid> |
 
-   | Key | Value |
-   |-----|-------|
-   | Application | <name> |
-   | Application ID | <uuid> |
+| Environment | ID | Deploys from | URL |
+|-------------|----|--------------|----|
+| Production  | <uuid> | <branch> | <url> |
+| Staging     | <uuid> | <branch> | <url> |
+```
 
-   | Environment | ID | Deploys from | URL |
-   |-------------|----|--------------|----|
-   | Production  | <uuid> | <branch> | <url> |
-   | Staging     | <uuid> | <branch> | <url> |
-   ```
+## What the tool list does not say
 
-Once resolved, never call `list_applications` or `list_environments` again in the same project unless the user explicitly asks.
-
-## MCP Tools
-
-| Tool | Purpose |
-|------|---------|
-| `mcp__nightwatch__list_issues` | List issues sorted by most recently seen (filter by environment, status, type) |
-| `mcp__nightwatch__get_issue` | Full diagnostics: stack trace, code context, occurrence stats, activity log |
-| `mcp__nightwatch__update_issue` | Change status (open/resolved/ignored), priority, title, description, assignee |
-| `mcp__nightwatch__add_issue_comment` | Add a comment (only when explicitly asked or recording meaningful findings) |
-| `mcp__nightwatch__list_applications` | List apps (only on first-time setup — see above) |
-| `mcp__nightwatch__list_environments` | List environments (only on first-time setup — see above) |
-
-## Issue Types
-
-Nightwatch tracks five types of issues:
-
-| Type | Filter value | Description |
-|------|-------------|-------------|
-| Exception | `exception` | Unhandled exceptions and errors |
-| Slow Route | `route` | HTTP requests exceeding the threshold |
-| Slow Job | `job` | Queued jobs exceeding the threshold |
-| Slow Command | `command` | Console commands exceeding the threshold |
-| Slow Scheduled Task | `scheduled_task` | Scheduled tasks exceeding the threshold |
-
-## Common Workflows
-
-### Quick Health Check
-
-1. Call `list_issues` with the application ID to see recent open issues
-2. Summarize by type (exceptions vs slow routes) and recency
-3. Flag anything that appeared in the last hour as potentially urgent
-
-### Investigate an Exception
-
-1. Call `get_issue` with the issue ref number and application ID
-2. Review the stack trace and code context
-3. Check occurrence statistics — is it new or recurring?
-4. Cross-reference with the local codebase to find the root cause
-5. If a fix is applied, mark as `resolved` (Nightwatch auto-reopens if it recurs)
-
-### Environment-Specific Investigation
-
-Pass `environment_id` to `get_issue` or `list_issues` to focus on one environment.
-This is useful when an issue only occurs in production but not staging, or vice versa.
-
-### Triage and Prioritize
-
-Use `update_issue` to set priority (`none`, `low`, `medium`, `high`) and status:
-- **open** — Active issue needing attention
-- **resolved** — Fixed (auto-reopens if it recurs before deploy)
-- **ignored** — Known/acceptable, suppress notifications
-
-## Guidelines
-
-- Do not call `list_applications` or `list_environments` unless this is first-time setup or the user explicitly asks.
-- Only add comments when explicitly requested or when recording meaningful findings (root cause, fix applied). Do not comment just to acknowledge seeing an issue.
-- When investigating exceptions, always read the relevant source file in the local codebase to provide actionable fix suggestions.
-- Correlate deployment timing: if an issue appeared right after a deploy, check recent commits on the branch that environment deploys from (recorded in the project `CLAUDE.md`).
+- **A resolved issue reopens by itself when it happens again.** So mark an issue `resolved` once
+  its fix is applied, and do not keep it open to watch it.
+- **`ignored` stops the notifications.** Use it for an issue the team knows and accepts.
+- **The "Deploys from" branch dates an issue.** When an issue first appeared right after a deploy,
+  read the recent commits on the branch its environment deploys from.
+- **A comment records a finding.** Add one when the developer asks, or to record a root cause or
+  an applied fix. A comment that only says you saw the issue adds noise to it.

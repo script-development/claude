@@ -1,65 +1,66 @@
-# Environment File Setup
+# The `.env` files
 
-Create the backend `.env` file from `.env.example` and apply local development defaults.
+Goal: `backend/.env` and `frontend/.env` exist, with values that work on this machine. Done means
+`APP_KEY` is set, the database login works and the storage keys match the MinIO container.
 
-## Step 1 — Copy .env.example to .env
+Do this in the main conversation. A helper agent in the background cannot get the permission to
+write these files.
 
-**Always** copy `.env.example` over `.env`, even if `.env` already exists. This ensures any new variables added to `.env.example` are never missing from a stale `.env` file.
+## Copy only when the file is missing
 
 ```bash
-cp ./backend/.env.example ./backend/.env
+[ -f ./backend/.env ] || cp ./backend/.env.example ./backend/.env
+[ -f ./frontend/.env ] || cp ./frontend/.env.example ./frontend/.env
 ```
 
-## Step 2 — Generate APP_KEY
+Never copy `.env.example` over a `.env` that exists. An existing `.env` holds working values: the
+developer's logins and keys, and in a worktree its ports. A copy wipes them.
 
-Laravel needs `APP_KEY` set **before** `composer install` runs, because the post-install hook (`package:discover`) bootstraps the app. Generate one now using `openssl`, the same approach CI uses:
+An existing `.env` can lack a variable that `.env.example` gained later. List those:
+
+```bash
+grep -oE '^[A-Z0-9_]+=' ./backend/.env.example | sort -u \
+  | grep -vxFf <(grep -oE '^[A-Z0-9_]+=' ./backend/.env | sort -u)
+```
+
+Add each listed variable to `.env` with its value from `.env.example`. Change nothing else in a
+`.env` that existed, apart from an empty `APP_KEY`. The local defaults below are for a `.env` you
+just created.
+
+## `APP_KEY`, before `composer install`
+
+`composer install` ends with a hook (`package:discover`) that boots the app, and the app does not
+boot without `APP_KEY`. So set the key now. The command fills only an empty key and leaves a set
+key alone:
 
 ```bash
 sed -i "s|^APP_KEY=$|APP_KEY=base64:$(openssl rand -base64 32)|" ./backend/.env
-```
-
-Verify the key was set:
-
-```bash
 grep '^APP_KEY=' ./backend/.env
 ```
 
-- The value should start with `base64:` followed by a 44-character string.
-- If `openssl` is not available, use `php -r "echo 'base64:' . base64_encode(random_bytes(32));"` to generate the value and set it manually.
+The value is `base64:` followed by 44 characters. Without `openssl`, generate the value with
+`php -r "echo 'base64:' . base64_encode(random_bytes(32));"` and write it into the file.
 
-## Step 3 — Apply local database defaults
+## Local defaults for a new `backend/.env`
 
-Read `backend/.env` and set the following database variables to local-friendly values:
+When you edit, change only active lines. A name such as `DB_PASSWORD` can also stand in a commented
+block (lines that start with `#`). Match the active line with enough context to leave the commented
+one alone.
 
-- `DB_USERNAME=root`
-- `DB_PASSWORD=root`
+**Database login.** Set `DB_USERNAME=root` and `DB_PASSWORD=root`, or the login of the system MySQL
+when the developer uses one.
 
-**Edit hint:** Only modify active (uncommented) lines. Never touch commented-out lines (starting with `#`). When a variable name like `DB_PASSWORD` also appears in a commented block, include enough surrounding context (e.g. the line above) to uniquely match the active one.
+**Central database, in a multi-tenant project only.** The central database is one registry
+database. The name of its variable differs per project (often `CENTRAL_DB_DATABASE` or
+`DB_DATABASE`); the project's `CLAUDE.md` says which. Set it to `<app>-central`. Tenant databases
+need no variable: the app finds them through the central `tenants` table.
 
-### Multi-tenancy (conditional)
+**Cache.** Set `CACHE_STORE=array`. The cache then lives in memory for one request. With
+`CACHE_STORE=database` the first boot fails on "cache table not found", because the migrations have
+not run yet. In a multi-tenant project the central cache table can be missing in the same way.
 
-**Skip this sub-step if** the project doesn't use multi-tenancy (no `stancl/tenancy` in `backend/composer.json`).
-
-Multi-tenant projects typically have:
-
-- **Central database**: a single registry database — variable name is project-specific (commonly `CENTRAL_DB_DATABASE` or `DB_DATABASE`). Default it to `<app>-central` where `<app>` is `APP_NAME` lowercased/slugified.
-- **Tenant databases**: usually resolved per-tenant from the central `tenants` table — no static `DB_DATABASE` variable needed.
-
-If `.env.example` ships with a placeholder value for the central DB (e.g. `<something>-central`), replace it with `<app>-central` derived from this project's `APP_NAME`. Check the project's `CLAUDE.md` if you're unsure which variable controls the central DB.
-
-## Step 4 — Set cache store to array
-
-Set `CACHE_STORE=array` to avoid needing a cache table during local development:
-
-```
-CACHE_STORE=array
-```
-
-This stores cache in-memory per request (not persisted). It avoids "cache table not found" errors that occur with `CACHE_STORE=database` when migrations haven't been run yet — particularly useful in multi-tenant projects where the central cache table may not exist on first boot.
-
-## Step 5 — Apply local AWS/MinIO block
-
-Replace the entire AWS configuration block (all lines starting with `AWS_`) with the local MinIO defaults. The access key and secret must match the `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` values the `minio` service sets in the project's `docker-compose.yml` — read them from there, do not assume:
+**Storage.** Replace every `AWS_` line with the MinIO block. Read the key and the secret from the
+`minio` service in the project's `docker-compose.yml`. Do not assume them.
 
 ```
 AWS_ACCESS_KEY_ID=<MINIO_ROOT_USER from docker-compose.yml>
@@ -71,15 +72,11 @@ AWS_URL=http://localhost:9000/${APP_NAME}
 AWS_USE_PATH_STYLE_ENDPOINT=true
 ```
 
-`${APP_NAME}` is interpolated by Laravel at runtime from the same `.env` file, so the bucket name automatically matches the app.
+`${APP_NAME}` is filled in from the same `.env` when the app reads the file, so the bucket name
+follows the app's name.
 
-## Step 6 — Report
+## Report
 
-Print the values that were set:
-
-- `DB_USERNAME`, `DB_PASSWORD`
-- Central DB variable (if multi-tenancy)
-- `CACHE_STORE`
-- AWS block (summarize)
-
-Confirm `.env` is ready.
+Name the file you created, or say that it existed and which variables you added. Name the values
+you set: the database login, the central database (when multi-tenant), `CACHE_STORE` and the
+storage block. Do not print a secret that the developer's own `.env` held.

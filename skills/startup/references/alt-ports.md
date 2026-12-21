@@ -1,61 +1,55 @@
-# Alternate Ports & Tenant Setup
+# A worktree's ports and tenant
 
-Configure a non-primary worktree to run the development stack on alternate ports alongside other worktrees.
+Goal: a worktree runs its own development stack beside the primary's, on its own ports and, in a
+multi-tenant project, with its own tenant database. Done means the worktree's `backend/.env` and
+Vite config hold the ports for its number N, and its tenant database is migrated and seeded.
 
-This is called by the orchestrator with a worktree number **N** (N=2 for secondary, N=3 for tertiary, etc.). Primary (N=1) uses default ports and does not need this.
+The primary (N=1) keeps the default ports and needs none of this.
 
-## Reference
+The work has two parts, and their place in the order differs. The ports come before the installs
+and the migrations. The tenant database comes after `composer install`, because it runs artisan.
 
-### Port formula
+## The numbers
 
-| Service | Default port | Formula | N=2 | N=3 |
+| Service | Default | Formula | N=2 | N=3 |
 |---|---|---|---|---|
 | Frontend (Vite) | 3000 | `3000 + N` | 3002 | 3003 |
-| Backend (artisan serve) | 8000 | `8000 + N` | 8002 | 8003 |
+| Backend (`artisan serve`) | 8000 | `8000 + N` | 8002 | 8003 |
 | Reverb (WebSocket) | 6001 | `6001 + N - 1` | 6002 | 6003 |
 
-### Tenant naming (multi-tenancy only)
-
-**Skip the entire tenant section** if the project doesn't use `stancl/tenancy` (check `backend/composer.json`).
-
-Let `<app>` be `APP_NAME` from `backend/.env`, lowercased and slugified. Then:
+In a multi-tenant project (`stancl/tenancy` in `backend/composer.json`) the tenant's names follow
+N too. `<app>` is `APP_NAME` from `backend/.env`, in lower case and as a slug.
 
 | | Primary (N=1) | N=2 | N=3 |
 |---|---|---|---|
 | Subdomain | `<app>` | `<app>2` | `<app>3` |
-| Tenant name | `<App>` (titlecase) | `<App>-2` | `<App>-3` |
+| Tenant name | `<App>` | `<App>-2` | `<App>-3` |
 | Tenant database | `<app>` | `<app>-2` | `<app>-3` |
 | Tenant host | `<app>.localhost` | `<app>2.localhost` | `<app>3.localhost` |
-| Central host | project default (e.g. `<central>.localhost`) | `<central>2.localhost` | `<central>3.localhost` |
+| Central host | the project's own (`<central>.localhost`) | `<central>2.localhost` | `<central>3.localhost` |
 
-Confirm the actual subdomain, host, and DB-naming conventions in the project's `CLAUDE.md` — some projects may differ.
+These names are the usual ones. The project's `CLAUDE.md` gives its real subdomain, host and
+database names: use those when they differ.
 
-## Step 1 — Verify backend .env exists
+## Part 1: ports, before the installs
 
-Check that `backend/.env` exists. If not, stop and tell the user to run backend setup first.
+`backend/.env` must exist ([env.md](env.md)). In a worktree it is often a copy of the primary's
+file, so it still holds the primary's ports and hosts.
 
-## Step 2 — Patch backend .env
-
-Read `backend/.env` and update the following variables. If a variable doesn't exist yet, add it.
-
-### Ports (always)
+**In `backend/.env`**, set these variables, and add one that is missing. Leave every other
+variable as it is.
 
 | Variable | Value |
 |---|---|
-| `REVERB_SERVER_PORT` | `6001 + N - 1` (e.g. `6002` for N=2) |
-| `REVERB_PORT` | `6001 + N - 1` (e.g. `6002` for N=2) |
-| `SERVER_PORT` | `8000 + N` (e.g. `8002` for N=2) |
+| `SERVER_PORT` | `8000 + N` |
+| `REVERB_SERVER_PORT` | `6001 + N - 1`, only when the project uses Reverb |
+| `REVERB_PORT` | `6001 + N - 1`, only when the project uses Reverb |
 
-`REVERB_*` only applies if the project uses Laravel Reverb — skip those keys if it doesn't.
+Then give every URL and host the worktree's subdomain and ports. Replace `<app>.localhost` with
+`<app>{N}.localhost`. In a multi-tenant project with a central host, also replace
+`<central>.localhost` with `<central>{N}.localhost`. For N=2 and `APP_NAME=Acme`:
 
-### Domain and URLs
-
-Replace the primary tenant subdomain with the worktree-suffixed variant in all occurrences. The exact tokens depend on the project — typically:
-
-- `<app>.localhost` → `<app>{N}.localhost`
-- `<central>.localhost` → `<central>{N}.localhost` (multi-tenancy projects with a central host — the central hostname is project-specific; check the project's `CLAUDE.md`)
-
-| Variable | Value (example, N=2, `APP_NAME=Acme`) |
+| Variable | Value |
 |---|---|
 | `APP_URL` | `http://acme2.localhost:8002` |
 | `FRONTEND_URL` | `http://acme2.localhost:3002` |
@@ -63,25 +57,21 @@ Replace the primary tenant subdomain with the worktree-suffixed variant in all o
 | `CORS_ALLOWED_ORIGINS` | `http://acme2.localhost:3002,http://acme2.localhost:8002` |
 | `SANCTUM_STATEFUL_DOMAINS` | `acme2.localhost:8002,acme2.localhost:3002,central2.localhost:8002,central2.localhost:3002` |
 
-Leave all other variables unchanged.
+**In the Vite config** (`frontend/vite.config.mts`, `.ts` or `.js`), change `port` in the `server`
+object from `3000` to `3000 + N`. Git tracks this file, so the changed port shows up as a local
+change. Keep it out of commits.
 
-## Step 3 — Patch frontend dev server port
+## Part 2: tenant database, after `composer install`
 
-In `frontend/vite.config.mts` (or `vite.config.ts` / `vite.config.js`), find the `server` config object and change the `port` value from `3000` to `3000 + N`.
+Skip this part when the project does not use `stancl/tenancy`.
 
-## Step 4 — Set up tenant database
+A worktree shares the central database with the primary and gets its own tenant database.
 
-**Skip this entire step** if the project doesn't use `stancl/tenancy` multi-tenancy.
-
-The worktree shares the central database with the primary worktree but gets its own tenant database.
-
-### 4a — Register the tenant in the shared central database
-
-Using the worktree's artisan (so it connects to the shared central DB), insert a new tenant and domain if they don't already exist.
-
-The exact model paths and fields depend on the project — check `backend/app/Models/` for the `Tenant` and `Domain` models, and the project's `CLAUDE.md` for the canonical tenant-creation snippet. Most `stancl/tenancy` projects have models without `$fillable` set, so `firstOrCreate` / `create` will throw `MassAssignmentException` — use **manual property assignment** instead.
-
-Example template (adjust namespaces to match the project — `App\Models\Central\Tenant`, `App\Models\Tenant`, etc., based on what exists):
+**Register the tenant** in the central database, with the worktree's artisan, when it is not there
+yet. The models and their fields differ per project: read `backend/app/Models/` for the `Tenant`
+and `Domain` models, and the project's `CLAUDE.md` for its own snippet. Most `stancl/tenancy`
+projects leave `$fillable` unset on these models, so `create` and `firstOrCreate` throw
+`MassAssignmentException`. Assign the properties one by one, as in this example:
 
 ```bash
 php ./backend/artisan tinker --execute="
@@ -103,40 +93,37 @@ php ./backend/artisan tinker --execute="
 "
 ```
 
-Replace `<app>` with the lowercased `APP_NAME`, `<App>` with the titlecased version, and `{N}` with the actual worktree number.
+Adjust the namespaces to the project's models.
 
-### 4b — Create and migrate the tenant database
+**Create and migrate the tenant database**, with the tenant ID the command printed:
 
 ```bash
 php ./backend/artisan tenant:migrate --tenant={tenant_id}
 ```
 
-Use the tenant ID returned in step 4a. This creates the `<app>-{N}` database and runs all tenant migrations.
+It creates the `<app>-{N}` database and runs every tenant migration.
 
-### 4c — Seed the tenant database
-
-If this is a **new tenant database** (created in 4a/4b), always seed it — a new database has no data:
+**Seed it:**
 
 ```bash
 php ./backend/artisan tenant:seed --tenant={tenant_id}
 ```
 
-If the tenant already existed (4a found an existing record), seeding is only needed if the user
-chose "Migrate only" — ask whether to seed. Skip if the user chose "Full reset" (already
-seeded) or "Skip" (user wants no DB changes).
+- A tenant you just registered has an empty database: seed it.
+- A tenant that already existed is seeded only when the developer chose "migrate only" and says
+  yes to a seed. After a full reset it is seeded already, and "skip" means no change to a database.
 
-## Step 5 — Report
+## Report
 
-Tell the user the worktree is configured. Use the project's actual `<app>` placeholder (from `APP_NAME`) when filling in the table:
+Give the developer the worktree's values beside the primary's. Leave out the tenant rows in a
+project without `stancl/tenancy`.
 
 | | Primary | This worktree (N={N}) |
 |---|---|---|
-| Frontend | 3000 | **{3000 + N}** |
-| Backend | 8000 | **{8000 + N}** |
-| Reverb | 6001 | **{6001 + N - 1}** |
-| Tenant host (multi-tenancy) | `<app>.localhost` | **`<app>{N}.localhost`** |
-| Central host (multi-tenancy) | project default | **`<central>{N}.localhost`** |
-| Tenant DB (multi-tenancy) | `<app>` | **`<app>-{N}`** |
-| Central DB (multi-tenancy) | `<app>-central` | `<app>-central` (shared) |
-
-Omit the multi-tenancy rows for projects that don't use `stancl/tenancy`.
+| Frontend | 3000 | `3000 + N` |
+| Backend | 8000 | `8000 + N` |
+| Reverb | 6001 | `6001 + N - 1` |
+| Tenant host | `<app>.localhost` | `<app>{N}.localhost` |
+| Central host | the project's own | `<central>{N}.localhost` |
+| Tenant database | `<app>` | `<app>-{N}` |
+| Central database | `<app>-central` | `<app>-central` (shared) |

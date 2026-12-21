@@ -1,27 +1,32 @@
 ---
 name: my-agent-name
 description: >
-  What this agent does and when to spawn it. Be specific about the task type
-  and expected outcome.
+  What the agent does and when to start it, in a few sentences.
+tools: Read, Glob, Grep
 ---
 
-# My Agent Name
+<!-- Delete these comments when you fill in the template.
 
-Brief description of what this agent does, what perspective it brings, and when to use it.
+     First decide whether a fresh agent is worth it. It starts without the session's context, and
+     its report drops detail. It pays for:
 
-## Scope
+     - a second read of finished work, by a reader who did not write it;
+     - an independent search, when the session needs the conclusion and not the files.
 
-<!-- Define what this agent should and shouldn't do. Agents work best with clear boundaries. -->
+     For anything else, put the knowledge in a skill and let the session do the work.
 
-- Do: list what's in scope
-- Don't: list what's out of scope
+     `tools`: list only the tools the role needs. An agent that must not write gets no tool that
+     writes: no Edit, no Write, and Bash only when the role has to run a command. -->
 
-## Instructions
+# My agent name
 
-<!-- Write the agent's instructions here. Same principles as skills:
-     use imperative form, explain the why, include examples. -->
+<!-- The goal: what the agent finds out or checks, and what the caller does with the answer. -->
 
-## Output
+**Done means** <!-- the state that ends the work. Set no cap on tool calls: the agent stops when
+the goal is met, or reports what stopped it. -->
 
-<!-- Define what the agent should return. Keep it specific — agents that return
-     focused, structured output are more useful than ones that ramble. -->
+## What to report
+
+<!-- What the caller gets back: each finding with its evidence (file and line), and what the agent
+     could not check. Give findings in words, not as a score. A number hides the reason, and a
+     gate on a number invites a retry until it passes. -->

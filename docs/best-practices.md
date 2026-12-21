@@ -1,111 +1,141 @@
-# Writing Effective Skills & Agents
+# Writing a skill
 
-## Skill anatomy
+A skill holds what a capable model cannot see from the code: the team's rulings, the traps, the
+facts someone measured, and the order of steps where order matters. Everything else in a skill
+costs tokens in every run and gets in the way of the model's own judgement.
+
+Read this before you add a step, a role, a rule or a check to a skill.
+
+## How a skill loads
 
 ```
 skill-name/
-├── SKILL.md              (required — the skill definition)
-├── scripts/              (optional — executable code for repetitive tasks)
-├── references/           (optional — docs loaded into context as needed)
-└── assets/               (optional — templates, icons, fonts used in output)
+├── SKILL.md       the skill: frontmatter and body
+├── references/    detail that only some runs need
+└── scripts/       work that must run the same way every time
 ```
 
-Skills use progressive disclosure — three levels of loading:
+- **The description** (frontmatter) is in every session's context. It decides whether the skill
+  is used.
+- **The body** loads whole when the skill starts.
+- **A reference file** loads only when the body sends the model to it. A script can run without
+  being read at all.
 
-1. **Metadata** (name + description) — always in Claude's context (~100 words). This is what determines whether the skill triggers.
-2. **SKILL.md body** — loaded when the skill triggers. Keep it under 500 lines.
-3. **Bundled resources** — loaded on demand. No size limit. Scripts can execute without being loaded into context.
+So detail that one situation needs goes into `references/`, and the body says when to read which
+file. The other situations do not pay for it.
 
-## Writing the description (most important part)
+## The description
 
-The `description` field in frontmatter is the primary trigger mechanism. Claude sees this in its available skills list and decides whether to consult the skill based on it.
+Say what the skill does and when to use it, in a few sentences.
 
-Claude tends to *undertrigger* — it won't use a skill unless the description clearly matches. Write descriptions that are slightly "pushy": include not just what the skill does, but the contexts where it should activate.
+> Write the changelog entry for a release from the pull requests merged since the last tag. Use
+> when the developer asks for a changelog, release notes or what changed between two versions.
 
-**Weak:**
-> Formats commit messages.
+Leave out the long list of trigger phrases. Every installed skill's description is in every
+session, so a long one costs all of them. A description that claims more situations than the
+skill serves also loads the skill where it does not help.
 
-**Strong:**
-> Formats commit messages following conventional commits. Use this whenever the user mentions commits, commit messages, git history cleanup, or asks to write a commit message — even if they don't mention "conventional commits" specifically.
+## The body
 
-## Writing instructions
+**Open with what the skill is for and what done means.** A model that knows the goal and the
+state that ends the work chooses its own steps, and it handles the case the skill did not foresee.
 
-**Explain the why, not just the what.** Claude has good judgment — when it understands *why* something matters, it handles edge cases better than when following rigid rules.
+**Prescribe steps only where order or completeness matters.** A release is such a case: the tag
+must sit on the right commit before it is pushed. Reading a branch is not. Number the steps that
+need it, say why the order holds, and leave the rest to the goal.
 
-Instead of:
-> You MUST ALWAYS validate the input schema before processing.
+**Give each rule its reason, and say when it applies.** One clause is enough. The reason lets the
+model apply the rule to a case the rule's words do not cover. It also shows when the rule can go:
+remove a rule whose reason is gone.
 
-Try:
-> Validate the input schema first — malformed input causes silent failures downstream that are painful to debug.
+> Instead of: "Always validate the input schema before processing."
+> Write: "Validate the input schema first: malformed input causes silent failures downstream
+> that are hard to trace back."
 
-**Use imperative form.** "Check for existing tests" not "You should check for existing tests."
+**Keep traps, measured facts and rulings.** They are the value of a skill. A trap is something
+that looks right and fails. A measured fact is a number or a behaviour that someone observed. A
+ruling is a decision the team made. When you shorten a skill, these lines stay.
 
-**Include examples.** The most effective way to convey quality expectations. Show what good output looks like:
+**Do not repeat what the model can see.** Claude Code already knows how to stage and commit, and
+how to read a branch. A tool lists its own commands and options. A skill that repeats them goes
+stale when the tool changes.
 
-```markdown
-**Example 1:**
-Input: Added user authentication with JWT tokens
-Output: feat(auth): implement JWT-based authentication
-```
+**No capitals in place of a reason.** IMPORTANT, MUST and NEVER in capitals, "mandatory" and
+"non-negotiable" give the model nothing to reason with, and they make the lines around them look
+optional. State the rule once, with its reason.
 
-**Keep it lean.** If an instruction isn't pulling its weight, remove it. Read through the skill with fresh eyes — if something feels like filler, it probably is. Every line should earn its place.
+**No score that must reach a number, and no review in the middle of the work.** Check finished
+work once, against its criteria, and limit the retries. A gate on a score invites a rerun until
+the number passes, and a number hides the reason behind it.
 
-## Structuring larger skills
+**No cap on tool calls.** A cap ends the work at a count, not at the goal. State the goal and
+what done means.
 
-If your skill approaches 500 lines, add a layer of hierarchy:
+**When you loosen a rule, do not replace it with a threshold.** Give the reason and the signal to
+read. "Run it yourself when the install takes seconds; a helper pays when independent installs
+each take minutes" lets the model decide. "Use a helper for more than three installs" does not.
 
-- Put domain-specific details in `references/` files
-- Have the SKILL.md point to the right reference based on context
-- For multi-variant skills (e.g., different cloud providers), keep one reference per variant
+**Give an unattended session a way out.** Say what to report, and to whom, when the task cannot be
+finished or its premise is wrong. Without that, a session either stops in silence or pushes on.
 
-```
-cloud-deploy/
-├── SKILL.md            (workflow + variant selection logic)
-└── references/
-    ├── aws.md
-    ├── gcp.md
-    └── azure.md
-```
+**Give an example when the form of the output matters.** A model follows an example closely, so
+say which parts of it are fixed and which are only an instance.
 
-Claude reads only the relevant reference file — keeps context lean.
+**Write for more than one project.** A shared skill runs on different stacks. Read the
+project's facts from the project (for the core-skills plugin: `.claude/project-context.md`), and
+do not name one framework as if every project used it. A skill written for one stack says so at
+the top.
 
-## Common pitfalls
+## Roles and helper agents
 
-- **Overusing MUST/NEVER/ALWAYS** — these feel authoritative but often backfire. Claude follows reasoning better than commands. If you find yourself writing in all caps, reframe it as an explanation.
-- **Overfitting to examples** — skills get used across many different prompts. Write general instructions, not ones tailored to specific test cases.
-- **Forgetting the description** — a perfect skill with a vague description won't trigger. The description is what makes the skill discoverable.
-- **Kitchen sink skills** — a skill that does 10 things does none of them well. Split it up. One skill, one job.
-- **No examples** — abstract instructions without examples leave too much to interpretation. Show, don't just tell.
+Free an existing role before you add a fixed one. A skill that always starts a planner, a builder
+and a reviewer pays for three contexts and two handoffs, also when the change is one line.
 
-## Testing and iterating with /skill-creator
+Make no delegation fixed. Say when a fresh agent is worth it, and leave the choice to the session:
 
-The `/skill-creator` skill is an official Anthropic plugin that helps you build, test, and optimize skills through a structured loop: draft, run test cases, review outputs, improve, repeat.
+- **A second read of finished work.** A reader who did not write the change sees what its author
+  reads past.
+- **An independent search.** The session needs the conclusion, and not the files the search opened.
 
-**What it does:**
-- Helps capture your intent and write a first draft
-- Generates realistic test prompts and runs them (with and without the skill) to compare
-- Opens a browser-based viewer for you to review outputs side-by-side and leave feedback
-- Runs quantitative benchmarks (assertion-based grading, timing, token usage)
-- Iterates on the skill based on your feedback
-- Optimizes the description field for better triggering accuracy
+A fresh agent starts without the session's context, and its report drops detail. For work the
+session can do in a few calls, the handoff costs more than it saves.
 
-**Install it:**
+An agent's definition gives its goal and what it reports. It lists only the tools the role needs:
+an agent that must not write gets no tool that writes. `templates/agent-template.md` is the start.
+
+## Where a rule belongs
+
+A sentence in a skill is a preference. The model weighs it against everything else it reads. That
+is right for most rules, and it is the reason a rule needs its reason.
+
+A rule that may never break does not belong in a sentence, because one miss does the damage.
+Put it where nothing weighs it:
+
+| The rule is | It belongs in |
+|---|---|
+| A preference, a default, a way of working | The skill, with its reason |
+| A command that must never run | A deny rule in the project's `.claude/settings.json` |
+| A condition a pattern cannot express | A hook |
+| A property of the code or of a branch | CI, or branch protection on the git host |
+
+The skill then states the rule once, with its reason, and points at the guard.
+`plugins/core-skills/references/hard-rules.md` holds the rules the plugins rely on and says where
+each one is held.
+
+## After a new model
+
+Read the skills again for structure the model no longer needs. A step, a role or a check that a
+weaker model needed is a cost for a current one.
+
+## Testing a skill
+
+Run the skill on a few prompts that a developer would really type, and read what it does. Look
+for a line the model ignored, and for a line it followed where its own judgement would have been
+better. Both are candidates to remove.
+
+For a skill where the quality of the output matters, the `skill-creator` plugin runs test prompts
+with and without the skill and shows the results side by side:
+
 ```bash
-claude plugins install skill-creator@claude-plugins-official
+claude plugin install skill-creator@claude-plugins-official
 ```
-
-**Use it:** Type `/skill-creator` in Claude Code when you want to create a new skill or improve an existing one.
-
-You don't need to use `/skill-creator` for every skill — for simple, straightforward skills a manual draft and a few test runs is fine. But for complex skills where output quality matters, the structured eval loop catches issues you'd miss from eyeballing alone.
-
-## Quick manual testing
-
-If you're not using `/skill-creator`, at minimum run your skill on 2-3 realistic prompts — the kind of thing a real user would actually say. If it works well on those, it's ready to share. If something's off, iterate on the instructions.
-
-## Agents
-
-Agents are simpler — a single `.md` file with frontmatter and instructions. The main thing that matters:
-
-- **Clear scope** — define what's in and out of bounds
-- **Focused output** — agents that return structured, specific output are more useful than ones that produce open-ended text
-- **Explain the perspective** — if the agent exists to provide a specific viewpoint (security review, performance analysis), make that explicit
