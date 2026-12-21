@@ -26,15 +26,15 @@ the evidence and recommends.
 - Reads `issue_tracker_project_id` from `.claude/project-context.md` (see this plugin's own
   [README](../../README.md)) for the project to triage. If unset, discover it via `kendo-mcp`'s
   own `kendo://projects` resource and ask the user which project to triage.
-- Load the `kendo-mcp` skill for MCP resource URIs, tool references, and — critically — the
-  **canonical issue templates** at
-  [`../kendo-mcp/references/issue-templates.md`](../kendo-mcp/references/issue-templates.md). That
-  file is the single source of truth for Feature (user story), Bug (cause-known / repro-first), and
+- Load the `kendo-mcp` skill, which the Kendo MCP server serves (not this plugin), for MCP resource
+  URIs, tool references, and — critically — the **canonical issue templates** in its
+  `references/issue-templates.md` (the server's `skill://kendo-mcp/references/issue-templates.md`
+  resource). That file is the single source of truth for Feature (user story), Bug (cause-known / repro-first), and
   **Task** formats. This skill does **not** carry its own copies — always write promoted issues
   against the canonical templates so they match every other issue in the backlog.
 - The **`Ready for Agent`** criteria: the file `references.agent_ready` names in
-  `.claude/project-context.md` when set (a project's own calibration wins), else `kendo-mcp`'s
-  [`references/agent-ready.md`](../kendo-mcp/references/agent-ready.md). Every Promote verdict is
+  `.claude/project-context.md` when set (a project's own calibration wins), else this skill's own
+  [`references/agent-ready.md`](references/agent-ready.md). Every Promote verdict is
   scored against them (Step 4.8) and the label is applied at promotion (Step 5). The criteria
   live there, not here.
 - A **product-context source** is the fit oracle for the "do we want this?" decision — see
@@ -334,8 +334,8 @@ Collect every verdict during Step 4, then execute in batch at the end (parallel 
 
 ### Promote / Combine
 
-Use `mcp__kendo__promote-reports-tool`. Write the issue against the **canonical templates** in
-[`../kendo-mcp/references/issue-templates.md`](../kendo-mcp/references/issue-templates.md) —
+Use `mcp__kendo__promote-reports-tool`. Write the issue against the **canonical templates** in the
+served `kendo-mcp` skill's `references/issue-templates.md` —
 Feature (user story), Bug (cause-known or repro-first), or **Task** (direct description). Do not
 inline or improvise a template.
 

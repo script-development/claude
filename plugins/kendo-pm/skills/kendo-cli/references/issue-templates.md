@@ -1,8 +1,11 @@
 # Issue Templates
 
-Single source of truth for how issues are written in this project. Used by `/newbranch`,
-`/kendo-pm:triage-reports`, `/plan-feature`, `/task-writer`, and `/kendo-pm:kendo-cli` — any skill that creates
-or promotes issues.
+<!-- Mirror of the Kendo MCP server's served kendo-mcp skill, references/issue-templates.md
+(backend/resources/skills/kendo-mcp/ in script-development/kendo), for kendo-cli users without a
+server connection. Change the served file first, then copy it here byte for byte. -->
+
+How issues are written on a Kendo board. Follow it whenever you create an issue, or promote a
+report into one.
 
 ## Contents
 
@@ -18,7 +21,7 @@ or promotes issues.
 
 ## Issue Types & Priorities
 
-These numeric values are the actual Kendo MCP schema — verify against `mcp__kendo__create-issue-tool` if in doubt.
+These numeric values are the actual Kendo MCP schema — verify against `create-issue-tool`'s schema if in doubt.
 
 | Type     | Value | Template                                    |
 |----------|-------|---------------------------------------------|
@@ -40,7 +43,7 @@ These numeric values are the actual Kendo MCP schema — verify against `mcp__ke
 
 Use for anything that delivers new user-facing functionality. Keep the description small
 enough that a developer can hold the whole thing in their head — detailed design goes in
-`/plan-feature` output, not the issue itself.
+a separate plan, not the issue itself.
 
 For Feature issues, Acceptance Criteria (AC) describe user-observable outcomes — what the user sees or can do — not mechanism. "Clicking 'Log out' calls DELETE /logout" prescribes implementation; "Clicking 'Log out' returns the user to the login page" describes an outcome. AC written at the outcome layer stay stable as implementation evolves; mechanism-layer AC shift as design crystallises.
 
@@ -200,9 +203,9 @@ An issue written before this section existed ends with `## Testing`; read it as 
 - **Testable criteria** — "User can log out" ✗; "Clicking 'Log out' returns the user to the login page" ✓. Use measurable values or design token references for precision.
 - **Concrete values for performance and thresholds** — name a measured or agreed value (`< 10 s` for up to 1 000 issues, `30-second TTL`), not prose hedges (`within a reasonable time`, `fast enough`). If the value isn't yet determined, write `[TBD: <what needs deciding and by whom>]` rather than leaving the hedge in place.
 - **Concrete test commands** — in `## What done looks like`, name the specific test suite, single-file run, or arch test, not "make sure it works". When the repo has scoped suites (per domain, per package, per file), name the scope the change touches rather than the whole slow suite. When the repo's standard gate *is* the whole suite, name that gate.
-- **Design decisions in PLAN.md** — keep architectural choices in `/plan-feature` output (PLAN.md, DECISIONS.md), not the issue body.
+- **Design decisions outside the issue** — keep architectural choices in a plan or a decision record, not the issue body.
 - **Scope in two columns** — `**In:**` and `**Out:**`. The `Out:` list is often more valuable than `In:` because it prevents scope creep.
-- **Right-size** — 2–5 days of work per issue. More? Split or use an epic (`mcp__kendo__create-epic-tool`). Much less? Maybe doesn't need its own issue.
+- **Right-size** — 2–5 days of work per issue. More? Split or use an epic (`create-epic-tool`). Much less? Maybe doesn't need its own issue.
 - **Code-fences** for identifiers (class names, column names, command names). Keeps the issue readable in markdown renderers and in search.
 
 ### Avoid
@@ -224,4 +227,4 @@ An issue written before this section existed ends with `## Testing`; read it as 
 
 ## Examples
 
-Filled-in examples are stack-specific (Vue/Laravel/Pest/etc.) and stay consumer-side: a project keeps its own examples file in the repo and names it as `references.issue_examples` in `.claude/project-context.md`, and every skill that writes an issue reads it beside this file. This file intentionally ships templates only.
+Filled-in examples depend on each project's stack, so they stay with the project. When the project keeps its own filled-in examples, follow them beside this file. This file ships templates only.

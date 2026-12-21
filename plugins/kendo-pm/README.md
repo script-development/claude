@@ -4,7 +4,11 @@
 
 A plugin bundling Kendo project-management skills, installed via this repo's marketplace
 instead of copied by hand. For any project using [Kendo](https://kendo.dev) for issue
-tracking; requires the Kendo MCP server (see `kendo-mcp`'s own setup reference).
+tracking; requires the Kendo MCP server (see [`references/setup.md`](references/setup.md)).
+
+The `kendo-mcp` skill — the tool catalog and issue templates for the Kendo MCP server — is not in
+this plugin. The Kendo MCP server serves it, so a client connected to the server gets the copy
+that matches its tools. kendo-pm shipped its own copy until 0.9.0.
 
 Unlike `core-skills`, this plugin is vendor-specific by design — every skill here assumes a
 Kendo tenant, so a consumer without one has no reason to install it.
@@ -17,7 +21,7 @@ manifest (`.claude-plugin/plugin.json`) declares `core-skills` as a `dependencie
 installing `kendo-pm` installs and enables `core-skills` automatically; see the [Claude Code docs
 on plugin dependencies](https://code.claude.com/docs/en/plugin-dependencies) for how that
 resolution and version-constraint machinery works. No other skill in this plugin needs
-`core-skills` at runtime — `kendo-mcp`, `kendo-cli`, and `triage-reports` only call `mcp__kendo__*`
+`core-skills` at runtime — `kendo-cli` and `triage-reports` only call `mcp__kendo__*`
 tools or read `.claude/project-context.md`, neither of which depends on another plugin being
 installed (see the next section).
 
@@ -39,8 +43,7 @@ project id discoverable. There's no
 `kendo-pm` install skill of its own: the `core-skills` dependency above guarantees that one is
 always present.
 
-`kendo-mcp` and `kendo-cli` discover their project id at runtime instead; `kendo-mcp` reads only
-`references.issue_examples`, the project's filled-in issue examples. `triage-reports` and
+`kendo-cli` discovers its project id at runtime instead. `triage-reports` and
 `prepare-issue` read `issue_tracker_project_id`, and `triage-reports` also reads
 `references.agent_ready`, a project's own `Ready for Agent` calibration. Both read the body's
 **Review › Accepted failures** section too, the project's ruling on failures it will not guard
@@ -55,7 +58,7 @@ This plugin bundles no MCP server. It needs one of these two ways to reach Kendo
 
 | Route | Used by | Setup |
 |-------|---------|-------|
-| Kendo MCP server | `kendo-mcp`, `prepare-issue`, `triage-reports` | Connect it per Kendo tenant: [`kendo-mcp/references/setup.md`](skills/kendo-mcp/references/setup.md) |
+| Kendo MCP server | `prepare-issue`, `triage-reports` | Connect it per Kendo tenant: [`references/setup.md`](references/setup.md). The server also serves the `kendo-mcp` skill |
 | `kendo` CLI | `kendo-cli` | No MCP server needed |
 
 Kendo can't be a `dependencies` entry in `plugin.json`: that field only lists plugins, and the
@@ -67,7 +70,6 @@ config (`mcpServers`) either, because every tenant has its own server.
 | Skill | Description |
 |-------|-------------|
 | [kendo-cli](skills/kendo-cli/) | Kendo CLI for issues, sprints, epics, labels, reports, time tracking and token usage — from the terminal, no MCP server required |
-| [kendo-mcp](skills/kendo-mcp/) | Kendo MCP server integration for issue management: issues, comments, labels, sprints, epics (Goal, Done when wishes and their ticks), time and token usage, reports, error groups, attachments |
 | [prepare-issue](skills/prepare-issue/) | Prepare a kendo issue: assign, branch (via `/core-skills:newbranch`), link, move to In Progress, optionally check out in a worktree |
 | [triage-reports](skills/triage-reports/) | Walk pending Kendo reports one-by-one; promote, combine, park, or dismiss with a reason recorded on the report; score promotions for `Ready for Agent` |
 

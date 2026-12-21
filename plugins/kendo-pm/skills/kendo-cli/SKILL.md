@@ -521,7 +521,8 @@ The backend accepts both formats. Prefer keys for readability.
 ## User Stories
 
 When creating issues, you **must** write the description against the canonical templates in
-[`kendo-mcp`'s `references/issue-templates.md`](../kendo-mcp/references/issue-templates.md) —
+[`references/issue-templates.md`](references/issue-templates.md) (a copy of the one the Kendo MCP
+server's `kendo-mcp` skill serves, so it works without a server connection) —
 Feature (User Story / Context / Acceptance Criteria / Scope / Testing) or Bug (Problem /
 Cause-or-repro / Acceptance Criteria / Scope / Testing), in English. Don't improvise a structure
 or stop at the `As a [role]…` opening line.
