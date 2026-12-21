@@ -111,6 +111,11 @@ moved further away from the issue.
   decided: a choice the session made is not written as the developer's. A decision nobody made is
   not written at all. When there is none, the section says "None: the change follows the issue as
   written."
+- **An accepted risk names what is given up**: the deferral, the ticket that tracks it, or the
+  cost that was accepted. A sentence that only describes the code waives nothing for a review bot
+  that reads the body as a record.
+  [`crit.md`](../shepard/references/reviewers/crit.md) has the rule for crit.
+- **Keep the body short.** A review bot may read only its first part: crit reads 8,000 characters.
 - **How it was tested** holds proof, not intent. A check that could not run is named with its
   reason. For a bug fix it names the test that failed before the fix and passes after it, and the
   reproduction that was run again.
