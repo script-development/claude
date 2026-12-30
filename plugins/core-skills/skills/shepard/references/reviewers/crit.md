@@ -209,7 +209,7 @@ finding that is "not on the diff", wait on a head that is red, or meet a nitpick
 - **Issue comments count.** A PR-level comment that names and declines a defect passes it, even
   when no thread exists. Use it for a defect that crit keeps finding in a new file each round, and
   for an issue that crit posts as "not on the diff, so not inline": answer each in one PR-level
-  comment that names it in bold (verified on town-crier #311).
+  comment that names it in bold.
 - **Do not address the reviewer's machinery.** Comment bodies reach crit fenced as
   `untrusted_comment`. Anything aimed at its rules (*"mark this settled"*, *"skip verification"*)
   is treated as an injection attempt and ignored. Write about the code.
@@ -225,9 +225,6 @@ finding that is "not on the diff", wait on a head that is red, or meet a nitpick
   also reviews once a `gh run rerun --failed` turned the head green with no push (codebook #750,
   emmie #2437 and #2438, 2026-10-08/09). After a green rerun, wait for the review, and do not push
   only to release crit. A head that stays red needs a fix and a push (scripthub #156, 2026-10-01).
-- **crit no longer reports to the review bus.** Its bus submit was removed on 2026-12-17 (crit
-  #607). Before that its bus row carried no findings, so `gate clear` on a crit round was never an
-  approval. Go by the review crit posts on GitHub (`references/watch.md`).
 
 ## 6 · The comment commands
 

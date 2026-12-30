@@ -3,6 +3,14 @@
 Releases of the `core-skills` plugin. Releases before 0.34.0 are recorded in their release commits
 only (`git log -- plugins/core-skills/.claude-plugin/plugin.json`).
 
+## [0.35.0] - 2026-12-30
+
+### Removed
+
+- `shepard`'s watch reads GitHub alone. The review bus it could also read was shut down on
+  2026-12-29. `pr-watch.sh` no longer takes `--source`, prints no `[bus]` lines, reads no token and
+  no longer uses curl. The GitHub lines are unchanged.
+
 ## [0.34.0] - 2026-12-21
 
 ### Changed
