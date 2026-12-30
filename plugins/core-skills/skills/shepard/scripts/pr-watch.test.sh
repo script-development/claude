@@ -168,7 +168,6 @@ gh_tick 3 MERGED aaaaaaaa 1 0
 out=$(run); rc=$?
 check "a new review is reported" 0 "$out" $rc "[pr]  +1 GitHub review(s)" "![ci]"
 
-# A PR-level comment can carry a finding, so it wakes the watch too.
 reset
 gh_tick 1 OPEN aaaaaaaa 0 0
 gh_tick 2 OPEN aaaaaaaa 0 1
@@ -176,7 +175,6 @@ gh_tick 3 MERGED aaaaaaaa 0 1
 out=$(run); rc=$?
 check "a new comment is reported" 0 "$out" $rc "[pr]  +1 comment(s)" "![ci]"
 
-# Someone else's push: whatever was read before it is about replaced code.
 reset
 gh_tick 1 OPEN aaaaaaaa 0 0
 gh_tick 2 OPEN bbbbbbbb 0 0
